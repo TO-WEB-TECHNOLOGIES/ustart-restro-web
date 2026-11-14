@@ -524,6 +524,8 @@
           "verifySubtitle": "Please verify the opening hours for all your restaurants to continue.",
           "verifiedTitle": "Schedules Verified!",
           "verifiedSubtitle": "All restaurants have their opening hours configured.",
+          "sameAsBrandOn": "Using the restaurant timings entered during onboarding.",
+          "sameAsBrandOff": "Use the restaurant timings entered during onboarding, or set this outlet's own below.",
           "fixButton": "Fix & Verify Schedules",
           "lockedHint": "These timings were submitted during registration and can't be changed here.",
           "error": {

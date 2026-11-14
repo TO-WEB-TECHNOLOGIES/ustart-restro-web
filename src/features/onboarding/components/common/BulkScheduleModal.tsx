@@ -11,6 +11,8 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { restaurantService } from "@/api/restaurantService";
 import { DayScheduleEditor } from "./DayScheduleEditor";
+import { SameAsBrandCheckbox } from "./SameAsBrandCheckbox";
+import { useBrandDetail } from "@/features/dashboard/hooks/useOutletInfo";
 import {
   Accordion,
   AccordionContent,
@@ -56,6 +58,17 @@ const isDayChanged = (currentDay: RestroDay, originalDay?: RestroDay) => {
   return false;
 };
 
+/** Always 7 days (Sunday=0..Saturday=6), deep-copied; a missing day counts as closed. */
+const toSevenDays = (schedule: RestroDay[]): RestroDay[] => {
+  const dayMap = new Map(schedule.map((d) => [d.dayOfWeek, d]));
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = dayMap.get(i);
+    return d
+      ? { ...d, schedules: [...(d.schedules || [])] }
+      : { dayOfWeek: i, isClosed: true, schedules: [] };
+  });
+};
+
 const hasOverlappingTimes = (schedules: TimeSlot[]) => {
   if (!schedules || schedules.length < 2) return false;
   const sorted = [...schedules].sort((a, b) =>
@@ -88,23 +101,23 @@ export const BulkScheduleModal = ({
   // are read-only during setup (the schedule API rejects edits) - it's shown but never
   // validated/saved here. Only these restaurants go through validate/save.
   const editableRestaurants = restaurants.filter((r) => !r.isSetupLocked);
+  // 2026-11-14 (user request): "Same as brand" per restaurant - fills its schedule with the
+  // timings entered at onboarding (GET /brands operatingHours), saved like any other edit.
+  // Shown only when the brand has a full week saved.
+  const brand = useBrandDetail(isOpen);
+  const brandHours = brand.data?.operatingHours?.length === 7 ? brand.data.operatingHours : null;
+  const [sameAsBrand, setSameAsBrand] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (isOpen) {
       // Deep copy initial schedules
       const copied: Record<string, RestroDay[]> = {};
       restaurants.forEach((r) => {
-        const schedule = initialSchedules[r.restroId] || [];
         // Ensure each restaurant has 7 days array
-        const dayMap = new Map(schedule.map((d) => [d.dayOfWeek, d]));
-        copied[r.restroId] = Array.from({ length: 7 }, (_, i) => {
-          const d = dayMap.get(i);
-          return d
-            ? { ...d, schedules: [...(d.schedules || [])] }
-            : { dayOfWeek: i, isClosed: true, schedules: [] };
-        });
+        copied[r.restroId] = toSevenDays(initialSchedules[r.restroId] || []);
       });
       setLocalSchedules(copied);
+      setSameAsBrand({});
 
       // Mark as initially verified if they have valid schedules
       const initialVerified: Record<string, boolean> = {};
@@ -121,6 +134,15 @@ export const BulkScheduleModal = ({
     setLocalSchedules((prev) => ({ ...prev, [restroId]: days }));
     // Mark as verified when we update
     setVerifiedIds((prev) => ({ ...prev, [restroId]: true }));
+  };
+
+  // Ticking copies the brand's timings in (and verifies the restaurant); unticking keeps them in
+  // the editor as a starting point.
+  const handleSameAsBrand = (restroId: string, checked: boolean) => {
+    setSameAsBrand((prev) => ({ ...prev, [restroId]: checked }));
+    if (checked && brandHours) {
+      handleUpdateRestroSchedule(restroId, toSevenDays(brandHours));
+    }
   };
 
   const validateAll = () => {
@@ -250,14 +272,34 @@ export const BulkScheduleModal = ({
                     {t("onboarding.restaurant.complete.schedule.lockedHint")}
                   </p>
                 ) : (
-                  <DayScheduleEditor
-                    days={localSchedules[restro.restroId] || []}
-                    onChange={(days) =>
-                      handleUpdateRestroSchedule(restro.restroId, days)
-                    }
-                    restaurants={restaurants}
-                    restroId={restro.restroId}
-                  />
+                  <div className="space-y-4">
+                    {brandHours && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 dark:bg-zinc-900 px-4 py-3">
+                        <p className="text-sm text-slate-600 dark:text-zinc-300">
+                          {sameAsBrand[restro.restroId]
+                            ? t("onboarding.restaurant.complete.schedule.sameAsBrandOn")
+                            : t("onboarding.restaurant.complete.schedule.sameAsBrandOff")}
+                        </p>
+                        <SameAsBrandCheckbox
+                          id={`schedule-same-as-brand-${restro.restroId}`}
+                          label={t("onboarding.restaurant.complete.setupForm.sameAsBrand.label")}
+                          checked={!!sameAsBrand[restro.restroId]}
+                          onCheckedChange={(checked) => handleSameAsBrand(restro.restroId, checked)}
+                        />
+                      </div>
+                    )}
+                    {/* The editor is hidden while the brand's timings are used. */}
+                    {!sameAsBrand[restro.restroId] && (
+                      <DayScheduleEditor
+                        days={localSchedules[restro.restroId] || []}
+                        onChange={(days) =>
+                          handleUpdateRestroSchedule(restro.restroId, days)
+                        }
+                        restaurants={restaurants}
+                        restroId={restro.restroId}
+                      />
+                    )}
+                  </div>
                 )}
               </AccordionContent>
             </AccordionItem>

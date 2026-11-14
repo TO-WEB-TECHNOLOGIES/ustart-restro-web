@@ -822,3 +822,8 @@ MenuEditor (outlet — handles edit/stock/taxes/charges/new/review paths)
 - A brand onboarded as multi-branch has no outlet. If the owner picks "single" on Complete Setup, the Add Restaurant form creates that outlet.
 - Its hours were already given at onboarding (saved on the brand), so the form doesn't ask again. `AddRestaurantForm` has `useOnboardingHours` (Complete Setup passes `!isMultipleRestro`): it shows an info note (`setupForm.onboardingHoursNote`) and sends `timingsSameAsBrand: true`. The backend copies the brand's operating hours, plus dining hours for dine-in.
 - A first version that put hour editors on the form (`collectHours` + `operatingHours`/`diningHours` on `POST /restaurants`) was reverted the same day at the user's request.
+
+### 2026-11-14 — Verify Schedules: "Same as brand" per restaurant
+- `BulkScheduleModal` reads the brand (`useBrandDetail`, `GET /brands`, which now returns the onboarding `operatingHours`). When the brand has a full week, each editable restaurant gets a "Same as brand" checkbox.
+- Ticking copies those timings into that restaurant's schedule, marks it verified and hides the editor. Unticking shows the editor with the copied timings to adjust. Saving goes through the existing create/PATCH schedule calls, so nothing new on save.
+- Covers the multi-restaurant case. A single restaurant created in Complete Setup already takes the onboarding timings (`useOnboardingHours`).

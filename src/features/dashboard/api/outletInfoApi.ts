@@ -1,4 +1,5 @@
 import { api } from '@/api/axios';
+import type { RestroDay } from '@/types/restaurantTypes';
 
 /**
  * 2026-11-12: Outlet Info page - outlet details, points of contact, bank accounts and the brand's
@@ -193,6 +194,8 @@ export interface BrandDetail {
     status: RestaurantStatus;
     isMultipleRestro?: boolean;
     outletCount?: number;
+    /** 2026-11-14: timings entered at onboarding (7 days); absent when none saved. */
+    operatingHours?: RestroDay[];
 }
 
 /** Only changed fields are sent; images as S3 keys from the multimedia upload. */
