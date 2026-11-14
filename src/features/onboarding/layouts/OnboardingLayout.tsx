@@ -72,6 +72,10 @@ export const OnboardingLayout = () => {
   }, [status, location.pathname, navigate, isEditing, setIsEditing]);
 
   const isUploadMenu = location.pathname.includes("/upload-menu");
+  // 2026-11-14 (user request): Complete Setup (restaurant list + Add Restaurant form) spans the
+  // full content width so its edges line up with the header, instead of the 4xl centred box the
+  // single-form steps use - the form is two-column and the list is a card grid.
+  const isCompleteSetup = location.pathname.endsWith("/complete");
 
   useEffect(() => {
     const path = location.pathname;
@@ -277,8 +281,8 @@ export const OnboardingLayout = () => {
             <Outlet />
           ) : (
             // Single source of truth for step-screen width - individual step
-            // components no longer declare their own max-w/mx-auto.
-            <div className="w-full max-w-4xl mx-auto">
+            // components no longer declare their own max-w/mx-auto. Complete Setup: full width.
+            <div className={isCompleteSetup ? "w-full self-start" : "w-full max-w-4xl mx-auto"}>
               <Outlet />
             </div>
           )}

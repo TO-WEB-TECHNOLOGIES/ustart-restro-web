@@ -26,6 +26,7 @@ import {
   User,
   Store,
   IndianRupee,
+  Info,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -95,6 +96,17 @@ interface AddRestaurantFormProps {
   // Asked after validation, before anything is uploaded or saved; resolve false to stay on the
   // form. Used to warn that saving sends the outlet for approval (offline until approved).
   confirmBeforeSave?: () => Promise<boolean>;
+  // 2026-11-14 (user request): showTimingsSection=false hides the "Opening hours - same as brand"
+  // box (Complete Setup). There the hours are set and verified on the Complete Setup page itself
+  // (Verify Schedules) before moving on, so the form doesn't ask, and the outlet is created
+  // without the brand's hours. The dashboard Add Outlet page has no such step and keeps the box.
+  showTimingsSection?: boolean;
+  // 2026-11-14 (user request): useOnboardingHours=true - no hours on the form; the outlet takes
+  // the timings entered during onboarding (the brand's saved hours, sent as timingsSameAsBrand)
+  // and the form just says so. Complete Setup sets it when a brand onboarded as multi-branch (no
+  // outlet created then) switches to a single restaurant: that restaurant's hours were already
+  // given at onboarding, so they aren't asked again. Create only.
+  useOnboardingHours?: boolean;
 }
 
 const STORAGE_KEY = "add_restaurant_form_data";
@@ -110,7 +122,11 @@ export const AddRestaurantForm = ({
   showManagerSection = true,
   scrollable = true,
   confirmBeforeSave,
+  showTimingsSection = true,
+  useOnboardingHours = false,
 }: AddRestaurantFormProps) => {
+  // Create only (the backend ignores the flag on update).
+  const takesOnboardingHours = useOnboardingHours && !isEditMode;
   const { t } = useTranslation();
   const { user } = useAuth();
   // 2026-11-12: only the saving flag still lives in the outlet store; the outlet photo and menu
@@ -507,7 +523,9 @@ export const AddRestaurantForm = ({
         ...(!isEditMode && {
           panSameAsBrand: !!data.panSameAsBrand,
           cuisinesSameAsBrand: !!data.cuisinesSameAsBrand,
-          timingsSameAsBrand: !!data.timingsSameAsBrand,
+          // Not sent as true when the box is hidden - a draft restored from storage may hold it.
+          // 2026-11-14: useOnboardingHours always takes the brand's (onboarding) hours.
+          timingsSameAsBrand: takesOnboardingHours || (showTimingsSection && !!data.timingsSameAsBrand),
         }),
       };
 
@@ -573,9 +591,12 @@ export const AddRestaurantForm = ({
   return (
     // 2026-11-12: two layouts (see `scrollable`). Onboarding: fills its panel and scrolls inside.
     // Dashboard: no height or overflow of its own - it grows with the content.
-    <div className={`${scrollable ? "flex-1 flex flex-col h-full" : "flex flex-col"} relative bg-[#f6f8f7] dark:bg-slate-950 animate-in slide-in-from-right duration-300`}>
+    // 2026-11-14 (user request): in onboarding (scrollable) the form has no background or side
+    // padding of its own - the layout's padding already lines it up with the header, and the
+    // extra tint and inset made it look like a box inside the page.
+    <div className={`${scrollable ? "flex-1 flex flex-col h-full" : "flex flex-col bg-[#f6f8f7] dark:bg-slate-950"} relative animate-in slide-in-from-right duration-300`}>
       {/* Content */}
-      <div className={`${scrollable ? "flex-1 overflow-y-auto scroll-smooth" : ""} px-6 md:px-10 py-8`}>
+      <div className={`${scrollable ? "flex-1 overflow-y-auto scroll-smooth" : "px-6 md:px-10"} py-8`}>
         <form
           onSubmit={handleSubmit(onSubmit, (errors) => {
             console.error("Validation Errors:", errors);
@@ -880,40 +901,47 @@ export const AddRestaurantForm = ({
                           <Controller
                             control={control}
                             name="servingOptions"
-                            render={({ field }) => (
-                              <div className="flex gap-3 flex-wrap">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const current = field.value || [];
-                                    const next = current.includes("DELIVERY")
-                                      ? current.filter((o) => o !== "DELIVERY")
-                                      : [...current, "DELIVERY"];
-                                    field.onChange(next);
-                                  }}
-                                  className={`px-5 py-2.5 rounded-xl text-base font-bold transition-all border ${field.value?.includes("DELIVERY") ? "bg-[#0F2441] text-white border-[#0F2441] shadow-md shadow-[#0F2441]/20" : "bg-white border-slate-200 hover:border-slate-300"}`}
+                            // 2026-11-14 (user request): the same Delivery / Dine-In / Both tabs as
+                            // the onboarding step (RestaurantInfo), instead of two toggle buttons.
+                            // Exactly one is always selected, so the form can't end up with no
+                            // serving option. "Both" is stored as ["DELIVERY", "DINE_IN"], the
+                            // value the submit and the Dining Timings section already expect.
+                            render={({ field }) => {
+                              const current: string[] = field.value || [];
+                              const activeTab =
+                                current.includes("DELIVERY") && current.includes("DINE_IN")
+                                  ? "BOTH"
+                                  : current.includes("DINE_IN")
+                                    ? "DINE_IN"
+                                    : "DELIVERY";
+                              const tabClass =
+                                "flex-1 sm:flex-initial px-5 rounded-xl text-slate-600 dark:text-slate-300 data-[state=active]:bg-[#0F2441] data-[state=active]:text-white data-[state=active]:shadow-md font-bold text-sm transition-all";
+                              return (
+                                <Tabs
+                                  value={activeTab}
+                                  onValueChange={(val) =>
+                                    field.onChange(
+                                      val === "BOTH"
+                                        ? ["DELIVERY", "DINE_IN"]
+                                        : [val],
+                                    )
+                                  }
+                                  className="w-full sm:w-auto"
                                 >
-                                  {t(
-                                    "onboarding.restaurant.complete.card.deliveryLabel",
-                                  )}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const current = field.value || [];
-                                    const next = current.includes("DINE_IN")
-                                      ? current.filter((o) => o !== "DINE_IN")
-                                      : [...current, "DINE_IN"];
-                                    field.onChange(next);
-                                  }}
-                                  className={`px-5 py-2.5 rounded-xl text-base font-bold transition-all border ${field.value?.includes("DINE_IN") ? "bg-[#0F2441] text-white border-[#0F2441] shadow-md shadow-[#0F2441]/20" : "bg-white border-slate-200 hover:border-slate-300"}`}
-                                >
-                                  {t(
-                                    "onboarding.restaurant.complete.card.dineInLabel",
-                                  )}
-                                </button>
-                              </div>
-                            )}
+                                  <TabsList className="flex w-full sm:w-auto bg-slate-100/50 dark:bg-slate-800/50 p-1.5 rounded-2xl gap-1.5 h-12 border border-slate-200 dark:border-slate-700">
+                                    <TabsTrigger value="DELIVERY" className={tabClass}>
+                                      {t("onboarding.restaurant.about.servingDelivery")}
+                                    </TabsTrigger>
+                                    <TabsTrigger value="DINE_IN" className={tabClass}>
+                                      {t("onboarding.restaurant.about.servingDineIn")}
+                                    </TabsTrigger>
+                                    <TabsTrigger value="BOTH" className={tabClass}>
+                                      {t("onboarding.restaurant.about.servingBoth")}
+                                    </TabsTrigger>
+                                  </TabsList>
+                                </Tabs>
+                              );
+                            }}
                           />
                           {errors.servingOptions && (
                             <p className="text-red-500 text-xs">
@@ -1114,8 +1142,9 @@ export const AddRestaurantForm = ({
 
                   {/* 2026-10-26: timings aren't entered on this form (they're set in Verify
                       Schedules); ticking this makes the backend create the outlet's schedule
-                      from the brand's hours instead. */}
-                  {!isEditMode && (
+                      from the brand's hours instead. 2026-11-14: hidden when showTimingsSection
+                      is false (Complete Setup). */}
+                  {!isEditMode && showTimingsSection && (
                     <div className="space-y-2 rounded-2xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-950 p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h3 className="text-base font-semibold uppercase tracking-wide">
@@ -1138,6 +1167,16 @@ export const AddRestaurantForm = ({
                         {watch("timingsSameAsBrand")
                           ? t("onboarding.restaurant.complete.setupForm.sameAsBrand.timingsTicked")
                           : t("onboarding.restaurant.complete.setupForm.sameAsBrand.timingsUnticked")}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* 2026-11-14 (useOnboardingHours): no timings to enter - just say which ones apply. */}
+                  {takesOnboardingHours && (
+                    <div className="flex items-start gap-3 rounded-2xl border border-blue-100 dark:border-blue-500/20 bg-blue-50 dark:bg-blue-500/10 p-4">
+                      <Info className="w-5 h-5 shrink-0 text-blue-600 dark:text-blue-300 mt-0.5" />
+                      <p className="text-sm text-blue-800 dark:text-blue-200">
+                        {t("onboarding.restaurant.complete.setupForm.onboardingHoursNote")}
                       </p>
                     </div>
                   )}

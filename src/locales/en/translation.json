@@ -250,7 +250,7 @@
         "recentAddresses": "Recent",
         "unsupportedCity": "We currently only operate in Gurugram, Delhi, Noida and Ghaziabad. Please select a supported city or choose a different address.",
         "optional": "(Optional)",
-        "posQuestion": "Select the POS you will use for online ordering",
+        "posQuestion": "Will this outlet use its own POS system to manage online orders?",
         "posProviderLabel": "POS Provider",
         "posProviderPlaceholder": "Search or type to add your provider",
         "posProviderHint": "Not listed? Just type the name and select \"Add\" to use it.",
@@ -403,6 +403,7 @@
           "completeFailed": "Failed to complete setup. Please try again."
         },
         "setupForm": {
+          "onboardingHoursNote": "This outlet will use the restaurant timings you entered during onboarding. You can change them anytime from Outlet Schedule.",
           "restaurantDetails": "Restaurant Details",
           "restaurantName": "Restaurant Name",
           "description": "Description (1-2 lines)",

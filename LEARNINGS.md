@@ -804,3 +804,21 @@ MenuEditor (outlet — handles edit/stock/taxes/charges/new/review paths)
 - The Manager / POC forms render each field's `inline` in place and both boxes stacked in one full-width block under the fields. The inputs keep their exact positions; the previous `col-span` widening is gone.
 - `VerifyContactField` is now a thin wrapper rendering both pieces together, for the single-column add-outlet manager pop-up.
 - The hook has its own file because react-refresh wants component files to export components only.
+
+### 2026-11-14 — CompleteSetup: schedule banner hidden for a single restaurant
+- The "Operational Hours Verification" banner now renders only when "I have More than 1 restaurant" is selected. A single restaurant's hours come from onboarding (saved to restro_schedule at onboard-complete), so the banner was redundant. The submit-time schedule check stays as a fallback: a single outlet with no saved hours still gets BulkScheduleModal.
+
+### 2026-11-14 — Add-restaurant form: serving options as Delivery / Dine-In / Both tabs
+- `AddRestaurantForm` used two independent toggle buttons (both could be switched off). It now uses the same shadcn Tabs as the onboarding step (`RestaurantInfo`): Delivery / Dine-In / Both, exactly one selected. "Both" maps to `["DELIVERY","DINE_IN"]`, so the submit and the Dining Timings section are unchanged. Labels reuse `onboarding.restaurant.about.serving*` (en + hi already present).
+
+### 2026-11-14 — Complete Setup spans the header's width
+- `OnboardingLayout` wraps every step in `max-w-4xl mx-auto`. On `/grow-with-ustart/complete` it now uses `w-full self-start`, so the restaurant list and the Add Restaurant form line up with the header. Other steps keep the centred 4xl column. (This reverses part of the 2026-08-12 width unification, for this one route only.)
+- `AddRestaurantForm` keeps its own tint (`bg-[#f6f8f7]`) and side padding only when `scrollable={false}` (dashboard). In onboarding the layout's `p-8` is the only inset, so the form no longer looks like a box inside the page.
+
+### 2026-11-14 — Complete Setup's add form: no opening-hours box
+- New `AddRestaurantForm` prop `showTimingsSection` (default true). `CompleteSetup` passes false, so the "Opening hours - same as brand" box is hidden and `timingsSameAsBrand` is always sent as false. The new outlet starts without hours, and the Verify Schedules banner / submit gate on Complete Setup makes the owner set them before the menu step. The dashboard Add Outlet page keeps the box, since it has no verify step.
+
+### 2026-11-14 — Complete Setup: multi-branch brand switching to a single restaurant
+- A brand onboarded as multi-branch has no outlet. If the owner picks "single" on Complete Setup, the Add Restaurant form creates that outlet.
+- Its hours were already given at onboarding (saved on the brand), so the form doesn't ask again. `AddRestaurantForm` has `useOnboardingHours` (Complete Setup passes `!isMultipleRestro`): it shows an info note (`setupForm.onboardingHoursNote`) and sends `timingsSameAsBrand: true`. The backend copies the brand's operating hours, plus dining hours for dine-in.
+- A first version that put hour editors on the form (`collectHours` + `operatingHours`/`diningHours` on `POST /restaurants`) was reverted the same day at the user's request.

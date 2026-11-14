@@ -251,6 +251,12 @@ export const CompleteSetup = () => {
   if (view === "add") {
     return (
       <AddRestaurantForm
+        // Hours are verified on this page (Verify Schedules) before moving to the menu step.
+        showTimingsSection={false}
+        // 2026-11-14 (user request): a single restaurant has no Verify Schedules banner, and its
+        // hours were already entered during onboarding - so the outlet created here (a brand that
+        // onboarded as multi-branch, now "single") takes those hours; the form only says so.
+        useOnboardingHours={!isMultipleRestro}
         onCancel={() => setView("list")}
         onSuccess={onAddSuccess}
       />
@@ -329,7 +335,11 @@ export const CompleteSetup = () => {
             </div>
           )}
 
-          {restaurants.length > 0 && (
+          {/* 2026-11-14 (user request): the schedule banner shows only for multiple restaurants. A
+              single restaurant's hours are entered during onboarding (saved to its schedule at
+              onboard-complete), so there's nothing left to verify here. handleFinalSubmit still
+              checks the schedule and opens BulkScheduleModal if it's somehow missing. */}
+          {isMultipleRestro && restaurants.length > 0 && (
             <div
               className={`mb-8 p-6 rounded-3xl flex flex-col md:flex-row items-center justify-between gap-4 animate-in fade-in slide-in-from-top-4 duration-500 border transition-all ${allSchedulesVerified ? "bg-green-50 border-green-100" : "bg-secondary-orange/5 border-secondary-orange/20"}`}
             >
