@@ -3,12 +3,13 @@ import { Clock, Phone, Utensils, MapPin, Loader2, Store } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Order } from '../../api/mockDashboard';
 import { RejectOrderModal } from './RejectOrderModal';
+import { OrderItemExtras } from './OrderItemExtras';
 import { useRestaurantStore } from '../../store/useRestaurantStore';
 import { ALL_LOCATIONS_ID } from '@/types/storeTypes';
 
 interface ActiveOrderCardProps {
     order: Order;
-    onAccept: (orderId: string, prepTime: number, giftMessage?: string) => Promise<void> | void;
+    onAccept: (orderId: string, prepTime: number) => Promise<void> | void;
     onReject: (orderId: string, reason: string) => Promise<void> | void;
 }
 
@@ -18,48 +19,32 @@ export const ActiveOrderCard = ({ order, onAccept, onReject }: ActiveOrderCardPr
     const matchedAddress = addresses.find(addr => addr.id === order.restroId);
     const { t } = useTranslation();
     const [prepTime, setPrepTime] = useState<string>('');
-    const [giftMessage, setGiftMessage] = useState<string>('');
     const [isProcessing, setIsProcessing] = useState(false);
     const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
-    const INITIAL_TIME = 600; // 10 minutes in seconds
+    // 2026-11-16: the accept window is the server's (acceptBy, from settings; 10 min by default). The
+    // countdown runs to it, and at zero the card only stops accepting: the server cancels the order as
+    // "not responded" and the stream removes it. The old client-side auto-reject was removed - it would
+    // have recorded a restaurant rejection for an order the restaurant never saw in time.
+    const DEFAULT_WINDOW_MS = 10 * 60 * 1000;
+    const deadline = order.acceptBy ?? order.createdAt + DEFAULT_WINDOW_MS;
+    const INITIAL_TIME = Math.max(1, Math.round((deadline - order.createdAt) / 1000));
 
-    const calculateTimeLeft = () => {
-        const elapsedSeconds = Math.floor((Date.now() - order.createdAt) / 1000);
-        return Math.max(0, INITIAL_TIME - elapsedSeconds);
-    };
+    const calculateTimeLeft = () => Math.max(0, Math.floor((deadline - Date.now()) / 1000));
 
     const [timeLeft, setTimeLeft] = useState(calculateTimeLeft());
+    const isExpired = timeLeft <= 0;
 
     useEffect(() => {
-        if (isProcessing) return; // Stop timer if processing
-
-        const checkExpiry = async () => {
-            const remaining = calculateTimeLeft();
-            setTimeLeft(remaining);
-            if (remaining <= 0) {
-                setIsProcessing(true);
-                try {
-                    await onReject(order.id, 'Timeout');
-                } catch (error) {
-                    console.error("Auto-reject failed:", error);
-                    setIsProcessing(false); // Only reset if failed so it can try again
-                }
-            }
-        };
-
-        // Check immediately on mount/update
-        checkExpiry();
-
-        const timer = setInterval(checkExpiry, 1000);
-
+        setTimeLeft(calculateTimeLeft());
+        const timer = setInterval(() => setTimeLeft(calculateTimeLeft()), 1000);
         return () => clearInterval(timer);
-    }, [order.id, onReject, isProcessing]);
+    }, [deadline]);
 
     const handleAccept = async () => {
         if (prepTime) {
             setIsProcessing(true);
             try {
-                await onAccept(order.id, parseInt(prepTime), giftMessage);
+                await onAccept(order.id, parseInt(prepTime));
             } catch (error) {
                 console.error("Failed to accept order:", error);
             } finally {
@@ -90,7 +75,7 @@ export const ActiveOrderCard = ({ order, onAccept, onReject }: ActiveOrderCardPr
         return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
     };
 
-    const progressPercentage = (timeLeft / 600) * 100;
+    const progressPercentage = (timeLeft / INITIAL_TIME) * 100;
 
     const getRelativeTime = () => {
         const elapsedSeconds = INITIAL_TIME - timeLeft;
@@ -147,27 +132,36 @@ export const ActiveOrderCard = ({ order, onAccept, onReject }: ActiveOrderCardPr
                         )}
                     </div>
 
-                    <div className="flex items-start gap-2.5 text-slate-500 dark:text-slate-400">
-                        <MapPin className={`w-4 h-4 mt-0.5 shrink-0 ${isUrgent ? 'text-red-500' : 'text-orange-600'}`} />
-                        <div className="flex flex-col gap-1">
-                            <span className="text-[11px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest leading-none">{order.distanceFromRestroToCustomer} {t('dashboard.orders.card.distanceUnit') || 'km'}</span>
-                            <span className="text-[13px] font-bold text-slate-900 dark:text-slate-200 leading-snug line-clamp-2">{order.deliveryAddress}</span>
+                    {/* 2026-11-16: address and distance only when the backend sends them (hidden after pickup). */}
+                    {(order.deliveryAddress || order.distanceFromRestroToCustomer > 0) && (
+                        <div className="flex items-start gap-2.5 text-slate-500 dark:text-slate-400">
+                            <MapPin className={`w-4 h-4 mt-0.5 shrink-0 ${isUrgent ? 'text-red-500' : 'text-orange-600'}`} />
+                            <div className="flex flex-col gap-1">
+                                {order.distanceFromRestroToCustomer > 0 && (
+                                    <span className="text-[11px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest leading-none">{order.distanceFromRestroToCustomer} {t('dashboard.orders.card.distanceUnit') || 'km'}</span>
+                                )}
+                                {order.deliveryAddress && (
+                                    <span className="text-[13px] font-bold text-slate-900 dark:text-slate-200 leading-snug line-clamp-2">{order.deliveryAddress}</span>
+                                )}
+                            </div>
                         </div>
-                    </div>
+                    )}
                 </div>
 
-                {/* 1.3 Bottom: Phone */}
-                <div className="mt-auto pt-5 border-t border-dashed border-slate-200 dark:border-slate-800">
-                    <div className="flex items-center justify-between group">
-                        <div>
-                            <p className="text-[8px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest leading-none mb-1.5">{t('dashboard.orders.card.mobile')}</p>
-                            <p className="font-bold text-slate-900 dark:text-white text-[14px] font-mono leading-none">{order.customer.phone}</p>
+                {/* 1.3 Bottom: Phone (2026-11-16: only when sent; the call button now dials it) */}
+                {order.customer.phone && (
+                    <div className="mt-auto pt-5 border-t border-dashed border-slate-200 dark:border-slate-800">
+                        <div className="flex items-center justify-between group">
+                            <div>
+                                <p className="text-[8px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest leading-none mb-1.5">{t('dashboard.orders.card.mobile')}</p>
+                                <p className="font-bold text-slate-900 dark:text-white text-[14px] font-mono leading-none">{order.customer.phone}</p>
+                            </div>
+                            <a href={`tel:${order.customer.phone}`} aria-label={t('dashboard.orders.card.call')} className="p-2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 group-hover:bg-emerald-50 dark:group-hover:bg-emerald-500/10 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-all">
+                                <Phone className="w-4 h-4" />
+                            </a>
                         </div>
-                        <button className="p-2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 group-hover:bg-emerald-50 dark:group-hover:bg-emerald-500/10 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-all">
-                            <Phone className="w-4 h-4" />
-                        </button>
                     </div>
-                </div>
+                )}
             </div>
 
             {/* 2nd Column: Order Details (45% width) */}
@@ -214,16 +208,18 @@ export const ActiveOrderCard = ({ order, onAccept, onReject }: ActiveOrderCardPr
                                     {item.variant && (
                                         <p className="text-[9px] text-slate-400 dark:text-slate-500 font-medium">{item.variant}</p>
                                     )}
+                                    <OrderItemExtras item={item} />
                                 </div>
                             </div>
                             <span className="font-bold text-slate-900 dark:text-white text-xl font-mono">₹{item.price}</span>
                         </div>
                     ))}
-                    {order.discountAmount && (
+                    {/* 2026-11-16: !! so a 0 never renders as "0" */}
+                    {!!order.discountAmount && (
                         <div className="flex justify-between items-start pt-3 border-t border-dashed border-slate-100 dark:border-slate-800 mt-2">
                             <div className="flex items-center gap-2">
                                 <span className="text-xs text-slate-500 dark:text-slate-400 tracking-tight">{t('dashboard.orders.card.promo')} {'  '}
-                                    {'('}{order.discountCoupon}{')'}
+                                    {order.discountCoupon ? `(${order.discountCoupon})` : ''}
                                 </span>
                             </div>
                             <span className="text-xs text-slate-500 dark:text-slate-400 font-mono leading-none">-₹{order.discountAmount}</span>
@@ -274,21 +270,7 @@ export const ActiveOrderCard = ({ order, onAccept, onReject }: ActiveOrderCardPr
             {/* 3rd Column: Actions (30% width) */}
             <div className={`w-full md:w-[30%] ${isUrgent ? 'bg-red-50/10 dark:bg-red-900/5' : 'bg-slate-50/30 dark:bg-slate-800/10'} p-5 flex flex-col justify-between`}>
                 <div className="space-y-4 flex-1">
-                    {/* Gift (Opt) Input */}
-                    <div>
-                        <label className="text-[11px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 block">
-                            {t('dashboard.orders.card.giftMessage')}
-                        </label>
-                        <input
-                            type="text"
-                            value={giftMessage}
-                            onChange={(e) => setGiftMessage(e.target.value)}
-                            disabled={isProcessing}
-                            placeholder={t('dashboard.orders.card.giftMessagePlaceholder')}
-                            className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-2 text-xs focus:ring-2 focus:ring-orange-500 outline-none transition-all placeholder:text-slate-400 shadow-sm disabled:opacity-50"
-                        />
-                    </div>
-
+                    {/* 2026-11-16: gift message input removed - the accept API takes no message (not in v1). */}
                     <div className="grid grid-cols-1">
                         <div>
                             <label className="text-[11px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 block">
@@ -316,8 +298,8 @@ export const ActiveOrderCard = ({ order, onAccept, onReject }: ActiveOrderCardPr
                 <div className="space-y-2.5 mt-4">
                     <button
                         onClick={handleAccept}
-                        disabled={!prepTime || isProcessing}
-                        className={`group relative w-full overflow-hidden py-3 rounded-xl font-black text-xl tracking-tight transition-all active:scale-[0.98] flex items-center justify-center gap-3 shadow-lg ${prepTime && !isProcessing
+                        disabled={!prepTime || isProcessing || isExpired}
+                        className={`group relative w-full overflow-hidden py-3 rounded-xl font-black text-xl tracking-tight transition-all active:scale-[0.98] flex items-center justify-center gap-3 shadow-lg ${prepTime && !isProcessing && !isExpired
                             ? (isUrgent ? 'bg-red-600 text-white' : 'bg-[#0f172a] text-white')
                             : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed shadow-none'
                             }`}
@@ -336,6 +318,9 @@ export const ActiveOrderCard = ({ order, onAccept, onReject }: ActiveOrderCardPr
                                     <Loader2 className="w-5 h-5 animate-spin" />
                                     <span>{t('dashboard.orders.card.processing') || 'Processing...'}</span>
                                 </>
+                            ) : isExpired ? (
+                                // Server cancels it now; the stream will move it to Completed.
+                                t('dashboard.orders.card.acceptWindowClosed', 'Time to accept is over')
                             ) : (
                                 t('dashboard.orders.card.accept')
                             )}

@@ -1,163 +1,112 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
-import { type Order, mockDashboardService } from '../api/mockDashboard';
+import type { Order } from '../api/mockDashboard';
+import { ordersApi, type OrderCounts } from '../api/ordersApi';
+import type { StreamStatus } from '@/api/sse';
 
-interface OrderState {
-    recentOrders: Record<string, Order[]>; // Keyed by addressId
-    orderPages: Record<string, { current: number; total: number }>;
-    loading: Record<string, boolean>; // Keyed by addressId
-
-    // Data Setters
-    setRecentOrders: (addressId: string, orders: Order[]) => void;
-    setOrderPagination: (addressId: string, pagination: { current: number; total: number }) => void;
-    setLoading: (addressId: string, isLoading: boolean) => void;
-    updateOrder: (orderId: string, updates: Partial<Order>) => void;
-    removeOrder: (addressId: string, orderId: string) => void;
-    reset: () => void;
-
-    // Async Actions
-    fetchOrders: (addressId: string, page: number, limit?: number) => Promise<void>;
-    acceptOrder: (addressId: string, orderId: string, prepTime: number, giftMessage?: string) => Promise<void>;
-    rejectOrder: (addressId: string, orderId: string, reason: string) => Promise<void>;
-    markReady: (addressId: string, orderId: string) => Promise<void>;
-    markCompleted: (addressId: string, orderId: string) => Promise<void>;
-    cancelOrder: (addressId: string, orderId: string, reason: string) => Promise<void>;
-    extendTime: (addressId: string, orderId: string, additionalMinutes: number) => Promise<void>;
-}
-
-const initialState = {
-    recentOrders: {},
-    orderPages: {},
-    loading: {},
-};
+/**
+ * 2026-11-16: live order state for the dashboard, fed by the backend's SSE streams (replaces the mock
+ * data polled every 30 s).
+ * - `orders`: the order stream for the outlet chosen in the header (AddressSelector). Replaced by each
+ *   snapshot, then upserted by every event; finished orders stay in it until the next snapshot.
+ * - `counts`: the always-open counts stream (sidebar badge + tab badges), server-computed.
+ * - `completed`: the Completed tab, loaded from the API (not the stream): on opening the tab and again
+ *   whenever an order finishes while the page is open. The seller's view ends at pickup (backend), so
+ *   a completed order shows "picked up" at most and never changes after that.
+ * Deliberately NOT persisted: orders carry customers' phone numbers and addresses, which must not sit in
+ * localStorage, and live data would be stale on reload anyway (the stream snapshot refills it).
+ * `scope` = the selected address id the data belongs to; a change of outlet clears it.
+ */
 
 export const ORDER_STATUS_GROUPS = {
     New: ['ORDER_CREATED_BY_CUSTOMER'],
     Preparing: ['ORDER_APPROVED_BY_RESTRO', 'DELIVERY_PARTNER_ASSIGNED', 'TIME_EXTENDED_BY_RESTRO', 'DELIVERY_PARTNER_AT_RESTRO'],
     Ready: ['ORDER_READY_BY_RESTRO'],
-    Completed: ['ORDER_PICKED', 'DELIVERY_PARTNER_AT_STATION', 'DELIVERED', 'COMPLETED', 'CUSTOMER_NOT_RESPONDING', 'UNDELIVERABLE_BY_DELIVER_PARTNER']
+    // 2026-11-16: rejected and cancelled orders added - they belong in Completed like the backend's tab.
+    Completed: ['ORDER_PICKED', 'DELIVERY_PARTNER_AT_STATION', 'DELIVERED', 'COMPLETED', 'CUSTOMER_NOT_RESPONDING',
+        'UNDELIVERABLE_BY_DELIVER_PARTNER', 'ORDER_REJECTED_BY_RESTRO', 'CANCELLED_BY_CUSTOMER', 'CANCELLED_BY_RESTRO',
+        'CANCELLED_BY_USTART'],
 } as const;
 
-export const useOrderStore = create<OrderState>()(
-    persist(
-        (set, get) => ({
-            ...initialState,
-            setRecentOrders: (addressId, orders) => set((state) => ({
-                recentOrders: { ...state.recentOrders, [addressId]: orders }
-            })),
-            setOrderPagination: (addressId, pagination) => set((state) => ({
-                orderPages: { ...state.orderPages, [addressId]: pagination }
-            })),
-            setLoading: (addressId, isLoading) => set((state) => ({
-                loading: { ...state.loading, [addressId]: isLoading }
-            })),
-            removeOrder: (_addressId, orderId) => set((state) => {
-                const updatedOrders = { ...state.recentOrders };
-                // More robust removal: remove from EVERY potential key in the store
-                Object.keys(updatedOrders).forEach(key => {
-                    updatedOrders[key] = (updatedOrders[key] || []).filter(o => o.id !== orderId);
-                });
-                return { recentOrders: updatedOrders };
-            }),
-            updateOrder: (orderId, updates) => set((state) => {
-                const updatedOrders = { ...state.recentOrders };
-                Object.keys(updatedOrders).forEach(key => {
-                    updatedOrders[key] = (updatedOrders[key] || []).map(o => {
-                        if (o.id === orderId) {
-                            const newOrder = { ...o, ...updates };
-                            // Add log entry if status is updating
-                            if (updates.status) {
-                                const newLog = { status: updates.status, timestamp: Date.now() };
-                                newOrder.logs = [...(o.logs || []), newLog];
-                            }
-                            return newOrder;
-                        }
-                        return o;
-                    });
-                });
-                return { recentOrders: updatedOrders };
-            }),
-            reset: () => set(initialState),
+// 2026-11-16: older builds persisted orders to localStorage ('order-storage'); drop that copy once, since
+// orders now carry customers' phone numbers and addresses.
+try {
+    localStorage.removeItem('order-storage');
+} catch {
+    // storage unavailable (private mode etc.) - nothing to clean up
+}
 
-            // Async Actions Implementation
-            fetchOrders: async (addressId, page, limit = 5) => {
-                if (!addressId) return;
-                get().setLoading(addressId, true);
-                try {
-                    const data = await mockDashboardService.getRecentOrders(addressId, page, limit);
-                    get().setRecentOrders(addressId, data.orders);
-                    get().setOrderPagination(addressId, { current: page, total: data.totalPages });
-                } catch (err) {
-                    console.error("Failed to fetch orders", err);
-                } finally {
-                    get().setLoading(addressId, false);
-                }
-            },
+const EMPTY_COUNTS: OrderCounts = { restroId: null, newOrders: 0, preparing: 0, ready: 0 };
 
-            acceptOrder: async (addressId, orderId, prepTime, giftMessage) => {
-                const success = await mockDashboardService.updateOrderStatus(orderId, 'ORDER_APPROVED_BY_RESTRO', prepTime, giftMessage);
-                if (success) {
-                    // Update local store only after success
-                    get().updateOrder(orderId, { status: 'ORDER_APPROVED_BY_RESTRO', prepTime });
-                    // Refresh data to ensure consistency
-                    await get().fetchOrders(addressId, 1, 50);
-                }
-            },
+interface OrderState {
+    scope: string | null;
+    orders: Record<string, Order>;
+    // 2026-11-16: full connection state (was a boolean) for the live indicator and the reconnect banner.
+    streamStatus: StreamStatus;
+    counts: OrderCounts;
+    countsScope: string | null;
+    completed: Order[];
+    completedLoading: boolean;
 
-            rejectOrder: async (addressId, orderId, reason) => {
-                console.log(`[Store] Rejecting order ${orderId} for address ${addressId}. Reason: ${reason}`);
-                const success = await mockDashboardService.rejectOrder(orderId, reason);
-                if (success) {
-                    get().removeOrder(addressId, orderId);
-                    console.log(`[Store] Successfully rejected ${orderId}. Refreshing data for ${addressId}...`);
-                    await get().fetchOrders(addressId, 1, 50);
-                }
-            },
+    setSnapshot: (scope: string, orders: Order[]) => void;
+    upsert: (order: Order) => void;
+    setStreamStatus: (status: StreamStatus) => void;
+    setCounts: (scope: string, counts: OrderCounts) => void;
+    loadCompleted: (scope: string, restroId: string | undefined) => Promise<void>;
+    reset: () => void;
 
-            markReady: async (addressId, orderId) => {
-                const success = await mockDashboardService.updateOrderStatus(orderId, 'ORDER_READY_BY_RESTRO');
-                if (success) {
-                    // Update local store only after success
-                    get().updateOrder(orderId, { status: 'ORDER_READY_BY_RESTRO' });
-                    await get().fetchOrders(addressId, 1, 50);
-                }
-            },
+    // Kitchen actions: call the API, then upsert the returned order (the stream sends it too).
+    acceptOrder: (orderId: string, prepTime: number) => Promise<void>;
+    rejectOrder: (orderId: string, reason: string) => Promise<void>;
+    markReady: (orderId: string) => Promise<void>;
+    cancelOrder: (orderId: string, reason: string) => Promise<void>;
+    extendTime: (orderId: string, additionalMinutes: number) => Promise<void>;
+}
 
-            markCompleted: async (addressId, orderId) => {
-                const success = await mockDashboardService.updateOrderStatus(orderId, 'ORDER_PICKED');
-                if (success) {
-                    // Update local store only after success
-                    get().updateOrder(orderId, { status: 'ORDER_PICKED' });
-                    await get().fetchOrders(addressId, 1, 50);
-                }
-            },
+const initialState = {
+    scope: null,
+    orders: {},
+    streamStatus: 'connecting' as StreamStatus,
+    counts: EMPTY_COUNTS,
+    countsScope: null,
+    completed: [],
+    completedLoading: false,
+};
 
-            cancelOrder: async (addressId, orderId, reason) => {
-                const success = await mockDashboardService.updateOrderStatus(orderId, 'CANCELLED_BY_RESTRO', undefined, undefined, reason);
-                if (success) {
-                    // Remove from local store only after success
-                    get().removeOrder(addressId, orderId);
-                    await get().fetchOrders(addressId, 1, 50);
-                }
-            },
+export const useOrderStore = create<OrderState>()((set, get) => ({
+    ...initialState,
 
-            extendTime: async (addressId, orderId, additionalMinutes) => {
-                const success = await mockDashboardService.updateOrderStatus(orderId, 'TIME_EXTENDED_BY_RESTRO', additionalMinutes);
-                if (success) {
-                    const orders = get().recentOrders[addressId] || [];
-                    const currentOrder = orders.find(o => o.id === orderId);
-                    if (currentOrder) {
-                        get().updateOrder(orderId, {
-                            status: 'TIME_EXTENDED_BY_RESTRO',
-                            prepTime: (currentOrder.prepTime || 0) + additionalMinutes
-                        });
-                    }
-                    await get().fetchOrders(addressId, 1, 50);
-                }
-            },
-        }),
-        {
-            name: 'order-storage',
+    // A different outlet's snapshot also drops the previous outlet's Completed list.
+    setSnapshot: (scope, orders) => set((state) => ({
+        scope,
+        orders: Object.fromEntries(orders.map((o) => [o.id, o])),
+        completed: state.scope === scope ? state.completed : [],
+    })),
+    upsert: (order) => set((state) => {
+        const completed = state.completed.some((o) => o.id === order.id)
+            ? state.completed.map((o) => (o.id === order.id ? order : o))
+            : state.completed;
+        return { orders: { ...state.orders, [order.id]: order }, completed };
+    }),
+    setStreamStatus: (status) => set({ streamStatus: status }),
+    setCounts: (scope, counts) => set({ countsScope: scope, counts }),
+
+    loadCompleted: async (scope, restroId) => {
+        set({ completedLoading: true });
+        try {
+            const { orders } = await ordersApi.list('COMPLETED', restroId, 0, 50);
+            if (get().scope === scope || get().scope === null) {
+                set({ completed: orders });
+            }
+        } finally {
+            set({ completedLoading: false });
         }
-    )
-);
+    },
+
+    reset: () => set(initialState),
+
+    acceptOrder: async (orderId, prepTime) => get().upsert(await ordersApi.accept(orderId, prepTime)),
+    rejectOrder: async (orderId, reason) => get().upsert(await ordersApi.reject(orderId, reason)),
+    markReady: async (orderId) => get().upsert(await ordersApi.markReady(orderId)),
+    cancelOrder: async (orderId, reason) => get().upsert(await ordersApi.cancel(orderId, reason)),
+    extendTime: async (orderId, additionalMinutes) => get().upsert(await ordersApi.extendPrep(orderId, additionalMinutes)),
+}));

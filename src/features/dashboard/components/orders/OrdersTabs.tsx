@@ -1,6 +1,7 @@
 import { Flame } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import type { StreamStatus } from '@/api/sse';
 
 export type OrderTab = 'New' | 'Preparing' | 'Ready' | 'Completed';
 
@@ -9,10 +10,19 @@ interface OrdersTabsProps {
     onTabChange: (tab: OrderTab) => void;
     counts: Record<OrderTab, number>;
     onRushHourClick?: () => void;
+    // 2026-11-16: the order stream's state; the indicator shows it (live / connecting / reconnecting / off).
+    streamStatus?: StreamStatus;
 }
 
-export const OrdersTabs = ({ activeTab, onTabChange, counts, onRushHourClick }: OrdersTabsProps) => {
+export const OrdersTabs = ({ activeTab, onTabChange, counts, onRushHourClick, streamStatus = 'live' }: OrdersTabsProps) => {
     const { t } = useTranslation();
+    const isLive = streamStatus === 'live';
+    const statusLabel = {
+        live: t('dashboard.orders.actions.liveUpdates', 'LIVE UPDATES ON'),
+        connecting: t('dashboard.orders.actions.connecting', 'CONNECTING…'),
+        reconnecting: t('dashboard.orders.actions.reconnecting', 'RECONNECTING…'),
+        stopped: t('dashboard.orders.actions.liveOff', 'LIVE UPDATES OFF'),
+    }[streamStatus];
     const tabs: { id: OrderTab; label: string; key: string }[] = [
         { id: 'New', label: 'New Orders', key: 'new' },
         { id: 'Preparing', label: 'Preparing', key: 'preparing' },
@@ -61,11 +71,11 @@ export const OrdersTabs = ({ activeTab, onTabChange, counts, onRushHourClick }: 
 
                 <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 ">
                     <span className="relative flex h-2.5 w-2.5">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-orange-500"></span>
+                        {isLive && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75"></span>}
+                        <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${isLive ? 'bg-orange-500' : streamStatus === 'stopped' ? 'bg-rose-500' : 'bg-slate-400 dark:bg-slate-500'}`}></span>
                     </span>
-                    <span className="text-xs font-bold text-orange-600 dark:text-orange-400">
-                        {t('dashboard.orders.actions.liveUpdates', 'LIVE UPDATES ON')}
+                    <span className={`text-xs font-bold ${isLive ? 'text-orange-600 dark:text-orange-400' : streamStatus === 'stopped' ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>
+                        {statusLabel}
                     </span>
                 </div>
             </div>

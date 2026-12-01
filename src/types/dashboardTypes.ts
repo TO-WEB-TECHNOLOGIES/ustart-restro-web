@@ -57,9 +57,15 @@ export interface Order {
     deliveryPartner?: {
         name: string;
         phone: string;
-        distanceFromRestro: number; // in km
+        // 2026-11-16: optional - the backend doesn't send the partner's distance yet (pickup ETA instead).
+        distanceFromRestro?: number; // in km
+        pickupEtaMinutes?: number;
         otp?: string;
     };
+    // 2026-11-16: server deadline (ms) to accept a new order; after it the server auto-cancels it.
+    acceptBy?: number;
+    // 2026-11-16: server's expected ready time (ms): accept time + prep time + extensions.
+    estimatedReadyAt?: number;
     discountAmount?: number;
     discountCoupon?: string;
     restroId: string;

@@ -638,6 +638,22 @@
     "login": "Login"
   },
   "dashboard": {
+    "notifications": {
+      "title": "Notifications",
+      "promptTitle": "Get alerts for new orders",
+      "promptBody": "Turn on browser notifications so you don't miss an order, even when this tab is in the background.",
+      "enable": "Turn on notifications",
+      "notNow": "Not now",
+      "statusOn": "Notifications are on for this browser.",
+      "statusOff": "Notifications are off. Turn them on to get alerts for new orders.",
+      "statusBlocked": "Notifications are blocked for this site. Click the lock icon next to the address bar, allow Notifications, then reload the page.",
+      "enabledToast": "Notifications are on",
+      "blockedToast": "Notifications were blocked. You can allow them from the lock icon next to the address bar.",
+      "testTitle": "USTART notifications are on",
+      "testBody": "You'll get alerts here for new orders.",
+      "emptyTitle": "No new notifications",
+      "emptyBody": "We'll let you know when something happens."
+    },
     "addonLibrary": {
       "searchGroups": "Search groups",
       "backToMenu": "Back to menu",
@@ -1774,7 +1790,10 @@
       },
       "actions": {
         "rushHour": "ACTIVATE RUSH HOUR",
-        "liveUpdates": "LIVE UPDATES ON"
+        "liveUpdates": "LIVE UPDATES ON",
+        "reconnecting": "RECONNECTING…",
+        "connecting": "CONNECTING…",
+        "liveOff": "LIVE UPDATES OFF"
       },
       "card": {
         "orderedTimes": "ORDERED {{count}} TIMES",
@@ -1868,7 +1887,19 @@
         "track": "Track",
         "promo": "PROMO",
         "partnerWaiting": "Partner waiting",
-        "partnerWaitingLong": "Partner waiting for order"
+        "partnerWaitingLong": "Partner waiting for order",
+        "acceptWindowClosed": "Time to accept is over",
+        "itemNote": "Note"
+      },
+      "actionFailed": "Couldn't update the order. Please try again.",
+      "loadFailed": "Couldn't load orders. Please try again.",
+      "stream": {
+        "pausedTitle": "Live updates paused",
+        "pausedBody": "We lost the connection and are trying again. New orders won't appear until it's back - check your internet if this doesn't clear in a minute.",
+        "stoppedTitle": "Live updates stopped",
+        "stoppedBody": "We couldn't reconnect. Check your internet and tap Reconnect. If it still fails, log out and log in again.",
+        "reconnectNow": "Reconnect now",
+        "reconnect": "Reconnect"
       }
     },
     "widgets": {

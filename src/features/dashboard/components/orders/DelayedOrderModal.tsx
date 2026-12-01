@@ -27,11 +27,15 @@ export const DelayedOrderModal: React.FC<DelayedOrderModalProps> = ({
     const approvedLog = order.logs?.find(log => log.status === 'ORDER_APPROVED_BY_RESTRO');
     const approvedAt = approvedLog?.timestamp || order.createdAt;
     const totalPrepSeconds = (order.prepTime || 10) * 60;
-    const elapsedSeconds = Math.floor((Date.now() - approvedAt) / 1000);
-    const delaySeconds = Math.max(0, elapsedSeconds - totalPrepSeconds);
+    // 2026-11-16: the server's expected ready time when sent (accept + prep + extensions).
+    const readyAt = order.estimatedReadyAt ?? approvedAt + totalPrepSeconds * 1000;
+    const delaySeconds = Math.max(0, Math.floor((Date.now() - readyAt) / 1000));
     const delayMinutes = Math.ceil(delaySeconds / 60);
 
-    const extensionOptions = [5, 10, 15, 20].map(opt => delayMinutes + opt);
+    // 2026-11-16: the backend accepts 1-30 minutes per extension; options past 30 are capped (and de-duplicated).
+    // A longer delay is covered by extending again.
+    const MAX_EXTENSION_MINUTES = 30;
+    const extensionOptions = [...new Set([5, 10, 15, 20].map(opt => Math.min(MAX_EXTENSION_MINUTES, delayMinutes + opt)))];
     const [selectedMinutes, setSelectedMinutes] = useState(extensionOptions[0]);
 
     useEffect(() => {
@@ -80,10 +84,12 @@ export const DelayedOrderModal: React.FC<DelayedOrderModalProps> = ({
 
                     <div className="space-y-1 mb-4">
                         <p className="font-black text-slate-800 dark:text-slate-200 text-sm">{order.customer.name}</p>
-                        <div className="flex items-center gap-1 text-slate-500 text-[10px] font-bold">
-                            <Phone className="w-2.5 h-2.5" />
-                            <span>{order.customer.phone}</span>
-                        </div>
+                        {order.customer.phone && (
+                            <div className="flex items-center gap-1 text-slate-500 text-[10px] font-bold">
+                                <Phone className="w-2.5 h-2.5" />
+                                <span>{order.customer.phone}</span>
+                            </div>
+                        )}
                         {selectedAddressId === ALL_LOCATIONS_ID && matchedAddress?.address && (
                             <div className="flex items-center gap-1 text-slate-400 text-[9px] font-bold uppercase tracking-wide">
                                 <Store className="w-2.5 h-2.5" />

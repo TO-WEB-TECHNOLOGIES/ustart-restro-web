@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react';
-import { Clock, UtensilsCrossed, Phone, ChevronDown, Loader2, AlertCircle, Bike, MapPin, Navigation, Headphones, Gift } from 'lucide-react';
+import { Clock, UtensilsCrossed, Phone, ChevronDown, Loader2, AlertCircle, Bike, MapPin, Headphones, Gift } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Order } from '../../api/mockDashboard';
 import { useRestaurantStore } from '../../store/useRestaurantStore';
 import { CancelOrderModal } from './CancelOrderModal';
 import { DelayedOrderModal } from './DelayedOrderModal';
+import { OrderItemExtras } from './OrderItemExtras';
 import { HelpModal } from './HelpModal';
 import { ALL_LOCATIONS_ID } from '@/types/storeTypes';
+import { ORDER_STATUS_GROUPS } from '../../store/useOrderStore';
 
 interface ProcessingOrderCardProps {
     order: Order;
@@ -31,7 +33,9 @@ export const ProcessingOrderCard = ({ order, onAction, onExtendTime, onCancel, o
     const [showHelpModal, setShowHelpModal] = useState(false);
 
     const isReady = order.status === 'ORDER_READY_BY_RESTRO';
-    const isCompleted = order.status === 'ORDER_PICKED' || order.status === 'DELIVERED' || order.status === 'CANCELLED_BY_CUSTOMER' || order.status === 'CANCELLED_BY_RESTRO';
+    // 2026-11-16: the shared Completed group (also covers rejected, auto-cancelled and undeliverable orders
+    // from the live stream, which used to fall through and show a running prep timer).
+    const isCompleted = (ORDER_STATUS_GROUPS.Completed as readonly string[]).includes(order.status);
     const isPartnerAtRestro = order.status === 'DELIVERY_PARTNER_AT_RESTRO' || order.logs?.some(log => log.status === 'DELIVERY_PARTNER_AT_RESTRO');
 
     // Timer Logic
@@ -39,7 +43,12 @@ export const ProcessingOrderCard = ({ order, onAction, onExtendTime, onCancel, o
     const approvedAt = approvedLog?.timestamp || order.createdAt;
     const TOTAL_PREP_SECONDS = (order.prepTime || 10) * 60;
 
+    // 2026-11-16: count down to the server's estimatedReadyAt (accept + prep + every extension) when sent;
+    // otherwise fall back to accept time + prep time.
     const calculateTimeLeft = () => {
+        if (order.estimatedReadyAt) {
+            return Math.max(0, Math.floor((order.estimatedReadyAt - Date.now()) / 1000));
+        }
         const elapsedSeconds = Math.floor((Date.now() - approvedAt) / 1000);
         return Math.max(0, TOTAL_PREP_SECONDS - elapsedSeconds);
     };
@@ -65,7 +74,7 @@ export const ProcessingOrderCard = ({ order, onAction, onExtendTime, onCancel, o
         }, 1000);
 
         return () => clearInterval(timer);
-    }, [approvedAt, order.prepTime, isReady, isProcessing, isCompleted]);
+    }, [approvedAt, order.prepTime, order.estimatedReadyAt, isReady, isProcessing, isCompleted]);
 
     const formatTime = (seconds: number) => {
         const mins = Math.floor(seconds / 60);
@@ -144,22 +153,29 @@ export const ProcessingOrderCard = ({ order, onAction, onExtendTime, onCancel, o
                         <div className="flex flex-col gap-4">
                             <div>
                                 <h4 className="text-xl font-black text-slate-900 dark:text-white leading-tight">{order.customer.name}</h4>
-                                <p className="text-sm font-bold text-slate-500 dark:text-slate-400 mt-1 font-mono">{order.customer.phone}</p>
+                                {order.customer.phone && (
+                                    <p className="text-sm font-bold text-slate-500 dark:text-slate-400 mt-1 font-mono">{order.customer.phone}</p>
+                                )}
                             </div>
 
                             <div className="flex items-center gap-2 flex-wrap">
-                                <div className="flex items-center gap-2 max-w-[85%]">
-                                    <MapPin className="w-4 h-4 text-slate-400 flex-shrink-0" />
-                                    <p className="text-sm font-medium text-slate-600 dark:text-slate-400 leading-snug">
-                                        {order.deliveryAddress}
-                                    </p>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <div className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700" />
-                                    <span className="text-xs font-bold text-slate-400 uppercase tracking-widest whitespace-nowrap">
-                                        {t('dashboard.orders.card.distance', { distance: order.distanceFromRestroToCustomer })}
-                                    </span>
-                                </div>
+                                {/* 2026-11-16: only when sent (the backend hides the address once the kitchen is done). */}
+                                {order.deliveryAddress && (
+                                    <div className="flex items-center gap-2 max-w-[85%]">
+                                        <MapPin className="w-4 h-4 text-slate-400 flex-shrink-0" />
+                                        <p className="text-sm font-medium text-slate-600 dark:text-slate-400 leading-snug">
+                                            {order.deliveryAddress}
+                                        </p>
+                                    </div>
+                                )}
+                                {order.distanceFromRestroToCustomer > 0 && (
+                                    <div className="flex items-center gap-2">
+                                        <div className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700" />
+                                        <span className="text-xs font-bold text-slate-400 uppercase tracking-widest whitespace-nowrap">
+                                            {t('dashboard.orders.card.distance', { distance: order.distanceFromRestroToCustomer })}
+                                        </span>
+                                    </div>
+                                )}
                             </div>
                         </div>
                     ) : (
@@ -271,16 +287,21 @@ export const ProcessingOrderCard = ({ order, onAction, onExtendTime, onCancel, o
                                             {item.description}
                                         </p>
                                     )}
+                                    {item.variant && (
+                                        <p className="text-[9px] text-slate-400 dark:text-slate-500 font-medium">{item.variant}</p>
+                                    )}
+                                    <OrderItemExtras item={item} />
                                 </div>
                             </div>
                             <span className="font-bold text-slate-900 dark:text-white text-xl font-mono">₹{item.price * item.quantity}</span>
                         </div>
                     ))}
-                    {order.discountAmount && (
+                    {/* 2026-11-16: !! so a 0 never renders as "0" */}
+                    {!!order.discountAmount && (
                         <div className="flex justify-between items-start pt-3 border-t border-dashed border-slate-100 dark:border-slate-800 mt-2">
                             <div className="flex items-center gap-2">
                                 <span className="text-xs text-slate-500 dark:text-slate-400 tracking-tight">{t('dashboard.orders.card.promo')} {'  '}
-                                    {'('}{order.discountCoupon}{')'}
+                                    {order.discountCoupon ? `(${order.discountCoupon})` : ''}
                                 </span>
                             </div>
                             <span className="text-xs text-slate-500 dark:text-slate-400 font-mono leading-none">-₹{order.discountAmount}</span>
@@ -415,7 +436,8 @@ export const ProcessingOrderCard = ({ order, onAction, onExtendTime, onCancel, o
                                                     {order.deliveryPartner.otp}
                                                 </span>
                                             </>
-                                        ) : (
+                                        ) : order.deliveryPartner.distanceFromRestro != null ? (
+                                            // 2026-11-16: only when known - the backend doesn't send the partner's distance yet.
                                             <>
                                                 <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">
                                                     {t('dashboard.orders.card.deliveryPartner.distance')}
@@ -424,7 +446,7 @@ export const ProcessingOrderCard = ({ order, onAction, onExtendTime, onCancel, o
                                                     {order.deliveryPartner.distanceFromRestro} km
                                                 </span>
                                             </>
-                                        )}
+                                        ) : null}
                                     </div>
                                 </div>
                                 <div className="pt-2.5 border-t border-slate-50 dark:border-slate-800 flex items-center justify-between">
@@ -432,16 +454,16 @@ export const ProcessingOrderCard = ({ order, onAction, onExtendTime, onCancel, o
                                         <Phone className="w-3 h-3 text-slate-400" />
                                         <span className="text-xl font-bold text-slate-700 dark:text-slate-300 font-mono">{order.deliveryPartner.phone}</span>
                                     </div>
-                                    <div className="flex items-center gap-1">
-                                        <button className="p-1 px-2.5 rounded bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[10px] font-black uppercase tracking-widest hover:bg-indigo-100 transition-colors flex items-center gap-1">
-                                            <Navigation className="w-3 h-3" />
-                                            <span>{t('dashboard.orders.card.track')}</span>
-                                        </button>
-                                        <button className="p-1 px-2.5 rounded bg-orange-50 dark:bg-orange-500/10 text-orange-600 dark:text-orange-400 text-[10px] font-black uppercase tracking-widest hover:bg-orange-100 transition-colors flex items-center gap-1">
-                                            <Phone className="w-3 h-3" />
-                                            <span>{t('dashboard.orders.card.call')}</span>
-                                        </button>
-                                    </div>
+                                    {/* 2026-11-16: "Track" removed until the delivery provider gives a tracking link;
+                                        "Call" dials the partner. */}
+                                    {order.deliveryPartner.phone && (
+                                        <div className="flex items-center gap-1">
+                                            <a href={`tel:${order.deliveryPartner.phone}`} className="p-1 px-2.5 rounded bg-orange-50 dark:bg-orange-500/10 text-orange-600 dark:text-orange-400 text-[10px] font-black uppercase tracking-widest hover:bg-orange-100 dark:hover:bg-orange-500/20 transition-colors flex items-center gap-1">
+                                                <Phone className="w-3 h-3" />
+                                                <span>{t('dashboard.orders.card.call')}</span>
+                                            </a>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         )}

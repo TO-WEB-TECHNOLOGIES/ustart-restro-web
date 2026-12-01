@@ -2,44 +2,49 @@ import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { useShallow } from 'zustand/react/shallow';
-import { useOrderStore } from '../store/useOrderStore';
 import { useRestaurantStore } from '../store/useRestaurantStore';
+import { ordersApi } from '../api/ordersApi';
 import type { Order } from '../api/mockDashboard';
+import { ALL_LOCATIONS_ID } from '@/types/storeTypes';
 
-const EMPTY_ARRAY: Order[] = [];
 const ITEMS_PER_PAGE = 5;
 
+/**
+ * 2026-11-16: the home page's latest orders for the outlet chosen in the header, from the backend
+ * (GET /api/v1/restro/orders?tab=ALL, newest first, server-side pages of 5). Replaced the mock data
+ * shared through the order store; live updates belong to the Orders page.
+ */
 export const RecentOrders = () => {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const selectedAddressId = useRestaurantStore(state => state.selectedAddressId);
     const [currentPage, setCurrentPage] = useState(1);
+    const [orders, setOrders] = useState<Order[]>([]);
+    const [totalPages, setTotalPages] = useState(1);
+    const [isLoading, setIsLoading] = useState(false);
 
-    // Direct store integration
-    const { orders, isLoading, fetchOrders } = useOrderStore(
-        useShallow(state => ({
-            orders: selectedAddressId ? state.recentOrders[selectedAddressId] || EMPTY_ARRAY : EMPTY_ARRAY,
-            isLoading: selectedAddressId ? state.loading[selectedAddressId] : false,
-            fetchOrders: state.fetchOrders
-        }))
-    );
+    // A different outlet starts again at page 1.
+    useEffect(() => setCurrentPage(1), [selectedAddressId]);
 
     useEffect(() => {
-        if (selectedAddressId) {
-            // Fetch a batch large enough to handle typical recent activity (e.g., 50)
-            // This allows client-side pagination to work smoothly with other components
-            // that might be refreshing the store with 'live' data.
-            fetchOrders(selectedAddressId, 1, 50);
-        }
-    }, [selectedAddressId, fetchOrders]);
+        if (!selectedAddressId) return;
+        let cancelled = false;
+        const restroId = selectedAddressId === ALL_LOCATIONS_ID ? undefined : selectedAddressId;
+        setIsLoading(true);
+        ordersApi.list('ALL', restroId, currentPage - 1, ITEMS_PER_PAGE)
+            .then(({ orders: page, totalItems }) => {
+                if (cancelled) return;
+                setOrders(page);
+                setTotalPages(Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE)));
+            })
+            .catch((err) => console.error('Failed to load recent orders', err))
+            .finally(() => !cancelled && setIsLoading(false));
+        return () => {
+            cancelled = true;
+        };
+    }, [selectedAddressId, currentPage]);
 
-    // Client-side pagination logic
-    const totalPages = Math.ceil((orders.length || 0) / ITEMS_PER_PAGE);
-    const visibleOrders = orders.slice(
-        (currentPage - 1) * ITEMS_PER_PAGE,
-        currentPage * ITEMS_PER_PAGE
-    );
+    const visibleOrders = orders;
 
     const handlePageChange = (newPage: number) => {
         if (newPage >= 1 && newPage <= totalPages) {
@@ -81,7 +86,8 @@ export const RecentOrders = () => {
             return t('dashboard.recentOrders.statuses.completed');
         }
         if (['CUSTOMER_NOT_RESPONDING', 'UNDELIVERABLE_BY_DELIVER_PARTNER', 'CANCELLED_BY_CUSTOMER', 'CANCELLED_BY_RESTRO', 'CANCELLED_BY_USTART', 'ORDER_REJECTED_BY_RESTRO'].includes(status)) {
-            return 'Rejected/Cancelled';
+            // 2026-11-16: was a hardcoded English label; each status already has a translation.
+            return t(`dashboard.recentOrders.statuses.${status}`);
         }
         return status.replace(/_/g, ' ');
     };

@@ -2,6 +2,7 @@ import React from 'react';
 import { Modal } from '@/components/ui/modal';
 import { useTranslation } from 'react-i18next';
 import type { Order } from '../../api/mockDashboard';
+import { OrderItemExtras } from './OrderItemExtras';
 
 interface OrderItemsModalProps {
     isOpen: boolean;
@@ -61,14 +62,19 @@ export const OrderItemsModal: React.FC<OrderItemsModalProps> = ({ isOpen, onClos
                                         {t('dashboard.orders.card.itemsModal.variant')}: {item.variant}
                                     </p>
                                 )}
+                                {/* 2026-11-16: chosen options / add-ons and the line's note */}
+                                <div className="pl-10 mt-1">
+                                    <OrderItemExtras item={item} />
+                                </div>
                             </div>
                         ))}
                     </div>
-                    {order.discountAmount && (
+                    {/* 2026-11-16: !! so a 0 never renders as "0" */}
+                    {!!order.discountAmount && (
                         <div className="flex justify-between items-start py-4 border-t border-dashed border-slate-100 dark:border-slate-800">
                             <div className="flex items-center gap-2">
                                 <span className="text-sm text-slate-500 dark:text-slate-400 tracking-tight">Promo {'  '}
-                                    {'('}{order.discountCoupon}{')'}
+                                    {order.discountCoupon ? `(${order.discountCoupon})` : ''}
                                 </span>
                             </div>
                             <span className="text-sm text-slate-500 dark:text-slate-400 font-mono leading-none">-₹{order.discountAmount}</span>

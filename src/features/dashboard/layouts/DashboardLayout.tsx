@@ -5,7 +5,8 @@ import { useState } from "react";
 import { DashboardSidebar } from "../components/DashboardSidebar";
 import { DashboardHeader } from "../components/DashboardHeader";
 import { LogoutConfirmationModal } from "@/components/ui/logout-confirmation-modal";
-import { useOrderService } from "../hooks/useOrderService";
+import { useOrderCountsStream } from "../hooks/useOrdersData";
+import { NotificationPermissionBanner } from "@/features/notifications/components/NotificationPermissionBanner";
 
 export const DashboardLayout = () => {
   const { user, logout } = useAuth();
@@ -15,7 +16,8 @@ export const DashboardLayout = () => {
 
   // Initial Data Fetch & Background Services
   useRestaurantDetails();
-  useOrderService();
+  // 2026-11-16: live sidebar order counts for the outlet chosen in the header (replaces mock polling).
+  useOrderCountsStream();
 
   const handleLogout = () => {
     // logout() clears the draft_settings_ sessionStorage keys and every dashboard store.
@@ -56,6 +58,9 @@ export const DashboardLayout = () => {
 
         {/* Main Content */}
         <main className="flex-1 min-h-0 w-full h-full overflow-x-hidden overflow-y-auto transition-all duration-300 ease-in-out flex flex-col">
+          {/* 2026-11-30 (user request): ask to turn on browser notifications on any dashboard page;
+              dismissable for the session. */}
+          <NotificationPermissionBanner />
           <Outlet />
         </main>
       </div>

@@ -1,7 +1,8 @@
 import axios from 'axios';
 
 // TODO: Replace with environment variable later
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
+// 2026-11-16: exported for the fetch-based SSE client (api/sse.ts), which can't go through axios.
+export const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
 
 export const api = axios.create({
     baseURL: BASE_URL,

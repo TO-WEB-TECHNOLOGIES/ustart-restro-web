@@ -827,3 +827,65 @@ MenuEditor (outlet — handles edit/stock/taxes/charges/new/review paths)
 - `BulkScheduleModal` reads the brand (`useBrandDetail`, `GET /brands`, which now returns the onboarding `operatingHours`). When the brand has a full week, each editable restaurant gets a "Same as brand" checkbox.
 - Ticking copies those timings into that restaurant's schedule, marks it verified and hides the editor. Unticking shows the editor with the copied timings to adjust. Saving goes through the existing create/PATCH schedule calls, so nothing new on save.
 - Covers the multi-restaurant case. A single restaurant created in Complete Setup already takes the onboarding timings (`useOnboardingHours`).
+
+### 2026-11-16 — Orders: live backend streams replace the mock order data
+- **Streams.** Contract: `ustart-backend/docs/integration-docs/restro-orders.md`.
+  - `DashboardLayout` opens the counts stream (`useOrderCountsStream`, `GET /api/v1/restro/orders/counts/stream`) on every dashboard page. It feeds the sidebar's Orders badge (`usePendingOrders` = server `newOrders`).
+  - The Orders page opens the full order stream (`useLiveOrders`, `GET /api/v1/restro/orders/stream`).
+  - Both follow the header's `AddressSelector`: an outlet = `?restroId=`, "All Locations" = no filter. Changing it reopens both streams.
+- **SSE client.** `src/api/sse.ts` is a fetch-based client. `EventSource` can't send the Bearer header, and this avoids a dependency.
+  - On 401/403 it refreshes the token once, then stops if refused again.
+  - When the server closes a stream (token expiry) it reconnects at once; on errors it backs off from 1 s up to 30 s.
+  - `BASE_URL` is now exported from `api/axios.ts`.
+- **Mapping.** `api/orderMapper.ts` maps the backend `RestroOrderDTO` to the existing card `Order` type.
+  - Numeric status tracks become the card status strings; timeline logs map the same way.
+  - Timestamps are parsed as IST.
+  - `Order` gained `acceptBy`; `deliveryPartner.distanceFromRestro` is optional because the backend doesn't send it.
+- **API and store.**
+  - `api/ordersApi.ts` calls the real endpoints and was removed from `mockDashboardService`.
+  - `useOrderStore` was rewritten: live `orders` map, `counts`, an on-demand `completed` list, and stream state.
+  - The store is **not persisted** any more: orders carry customers' phones and addresses. An old `order-storage` localStorage copy is removed once.
+  - `ORDER_STATUS_GROUPS.Completed` now includes rejected and cancelled statuses.
+  - `useOrderService` (mock 30 s polling) was deleted.
+- **Cards.**
+  - `ActiveOrderCard` counts down to the server's `acceptBy`. The client-side auto-reject at 0 was **removed**: it would have recorded a restaurant rejection, and the server cancels the order as "not responded" itself. Accept is disabled after the deadline.
+  - The gift-message input was removed, since the accept API takes no message.
+  - `ProcessingOrderCard` uses the shared Completed group, and shows the partner distance only when known.
+- **Other changes.**
+  - The Ready tab's mock "complete" action is gone: pickup comes from the delivery partner.
+  - `RecentOrders` pages `GET /api/v1/restro/orders?tab=ALL` (backend tab added the same day).
+  - Action errors show the server's message in a toast.
+  - `OrdersTabs` shows "Reconnecting…" while the order stream is down.
+  - New i18n keys (en + hi): `dashboard.orders.actions.reconnecting`, `dashboard.orders.card.acceptWindowClosed`, `dashboard.orders.actionFailed`, `dashboard.orders.loadFailed`.
+
+### 2026-11-16 — Orders: connection states, reconnect banner, card data guards
+- **Connection states.** `api/sse.ts` reports `connecting | live | reconnecting | stopped`, kept in the store as `streamStatus`.
+  - `OrdersTabs` shows the matching label: live / connecting / reconnecting / off.
+  - The new `OrderStreamBanner` (built from `Button`; there's no shadcn Alert yet) appears while reconnecting or stopped. Its "Reconnect now / Reconnect" button calls `useLiveOrders().reconnect()`, which reopens the stream.
+- **Completed tab** comes from the API (`GET ?tab=COMPLETED`). It reloads when the tab opens and whenever the stream reports an order finishing.
+  - The backend stops sending a restaurant updates after pickup. `orderMapper` also shows DELIVERED and UNDELIVERABLE as picked up.
+- **Card guards.**
+  - Phone, address, distance, coupon and discount render only when present: `!!discountAmount`, so a 0 never prints.
+  - The customer phone button and the partner "Call" are `tel:` links. The partner "Track" button is hidden until there's a tracking link.
+  - New `OrderItemExtras` shows each line's options/add-ons and note on the cards and in the items modal.
+- **Timers and extensions.**
+  - The prep timer and the delay modal count to the server's `estimatedReadyAt`, so extensions apply exactly.
+  - Delay-modal extension options are capped at the backend's 30 min per extension.
+- **New i18n keys (en + hi):**
+  - `dashboard.orders.actions.connecting` and `.liveOff`;
+  - `dashboard.orders.card.itemNote`;
+  - `dashboard.orders.stream.*`.
+
+### 2026-11-30 — Browser notifications, phase 1: permission prompt and bell popover
+- **What:** the dashboard now asks restaurants to turn on browser notifications.
+  - `NotificationPermissionBanner` (in `DashboardLayout`, above every page) shows while the browser hasn't been asked yet, for accounts with a brand.
+  - "Not now" hides it for the tab's session: `useNotificationStore.promptDismissed`, persisted in **sessionStorage** (user decision), reset on logout.
+  - The header bell is now `NotificationBell`, a shadcn `Popover` (new `components/ui/popover.tsx`, on the installed `radix-ui` package). It replaces the hand-rolled dropdown with its own outside-click handler.
+  - The bell shows the status (on / off with an Enable button / blocked with unblock steps) and the still-empty list. Its red dot now means "not turned on yet"; before, it was always shown with nothing behind it.
+- **Files:** `lib/browserNotifications.ts` (support check, request, permission watcher, test notification), `features/notifications/{store,hooks,components}`, `components/ui/alert.tsx` (shadcn Alert, for the banner).
+- **Gotchas:**
+  - The browser only allows the permission request from a click. A blocked site can't ask again, so the bell explains how to unblock.
+  - Unsupported (no `Notification`, or not HTTPS / localhost) hides everything.
+  - Android Chrome can't create notifications outside a service worker, so the test notification is skipped there, though the permission still gets set.
+- **Not yet:** nothing sends real alerts. Phase 2 is the notification stream (new orders, etc.) feeding the bell list and showing notifications while the tab is hidden. Phase 3 is Web Push (FCM + service worker) for alerts with the browser closed.
+- **New i18n keys (en + hi):** `dashboard.notifications.*` (the bell's old hard-coded English empty state now goes through `t()` too).

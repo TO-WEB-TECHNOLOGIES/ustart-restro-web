@@ -11,6 +11,7 @@ import { RESTAURANT_OFFERS_KEY } from '@/features/dashboard/hooks/useRestaurantO
 import { OUTLET_STATUS_KEY } from '@/features/dashboard/hooks/useOutletStatus';
 import { OUTLET_INFO_KEY } from '@/features/dashboard/hooks/useOutletInfo';
 import { useMenuStore } from '@/features/dashboard/store/useMenuStore';
+import { useNotificationStore } from '@/features/notifications/store/useNotificationStore';
 
 interface User {
     id: string;
@@ -208,6 +209,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         // but browsers may still hold its persisted drafts - drop them here too.
         localStorage.removeItem('ustart-addon-storage');
         useMenuStore.getState().reset();
+        // 2026-11-30: the banner's "Not now" belongs to this user's session; the next login sees the prompt.
+        useNotificationStore.getState().reset();
         // 2026-10-27: the add-on library page keeps its reads in TanStack Query, not a store.
         queryClient.removeQueries({ queryKey: [ADDON_LIBRARY_KEY] });
         // 2026-11-02: growth screens' templates/bundles (one brand's view) must not leak to the next login.
