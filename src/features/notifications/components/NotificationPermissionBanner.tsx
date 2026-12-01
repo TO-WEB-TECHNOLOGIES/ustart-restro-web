@@ -7,10 +7,13 @@ import { useNotificationPermission } from '../hooks/useNotificationPermission';
 
 /**
  * 2026-11-30 (user request): shown at the top of every dashboard page while the browser hasn't been asked
- * for notification permission yet. "Not now" hides it for this tab's session (sessionStorage, user
- * decision); the header bell keeps an Enable button. Not shown when the browser can't do notifications,
+ * for notification permission yet. 2026-12-01 (user decision): "Not now" hides it only until the page is
+ * reloaded (nothing stored), so it is back on every load and login while notifications aren't allowed;
+ * the header bell always keeps an Enable button. Not shown when the browser can't do notifications,
  * when they're already allowed or blocked (a blocked site can't ask again - the bell explains how to
  * unblock), or before the account has a brand (no orders to alert about while under review).
+ * 2026-12-01 (user decision): stays this simple - one button for the browser's Allow prompt. The
+ * "alerts with the dashboard closed" steps live in the bell (BackgroundAlertsDialog), not here.
  */
 export const NotificationPermissionBanner = () => {
     const { t } = useTranslation();

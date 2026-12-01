@@ -18,7 +18,7 @@ import { ALL_LOCATIONS_ID } from '@/types/storeTypes';
  */
 
 /** The header selection as a stream scope: scope key for the store, restroId for the API (undefined = all). */
-const useSelectedOutlet = () => {
+export const useSelectedOutlet = () => {
     const selectedAddressId = useRestaurantStore(state => state.selectedAddressId);
     const scope = selectedAddressId ?? ALL_LOCATIONS_ID;
     const restroId = scope === ALL_LOCATIONS_ID ? undefined : scope;

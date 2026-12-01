@@ -43,6 +43,7 @@
       "createOffer": "Create Offer"
     },
     "titles": {
+      "history": "Order History",
       "overview": "Dashboard Overview",
       "menu": "Menu Management",
       "orders": "Orders Overview",
@@ -638,6 +639,7 @@
     "login": "Login"
   },
   "dashboard": {
+    "history": {"from": "From", "to": "To", "searchPlaceholder": "Search by order ID, customer name or mobile", "rangeError": "Pick a range of at most {{days}} days, with From on or before To.", "outcomes": {"ALL": "All", "COMPLETED": "Completed", "REJECTED": "Rejected", "CANCELLED": "Cancelled", "NOT_ACCEPTED": "Not accepted"}, "summary": {"orders": "Orders", "completed": "Completed", "completedValue": "Completed order value", "rejected": "Rejected", "cancelled": "Cancelled", "notAccepted": "Not accepted"}, "loading": "Loading orders…", "loadFailed": "Couldn't load your order history. Please try again.", "emptyTitle": "No orders found", "emptyBody": "Try another date range, filter or search.", "itemCount_one": "{{count}} item", "itemCount_other": "{{count}} items", "cod": "Cash on delivery", "paidOnline": "Paid online", "viewItems": "View items", "total_one": "{{count}} order", "total_other": "{{count}} orders", "page": "Page {{page}}", "prev": "Previous page", "next": "Next page"},
     "notifications": {
       "push": {
         "view": "View orders",
@@ -658,7 +660,51 @@
       "testTitle": "USTART notifications are on",
       "testBody": "You'll get alerts here for new orders.",
       "emptyTitle": "No new notifications",
-      "emptyBody": "We'll let you know when something happens."
+      "emptyBody": "We'll let you know when something happens.",
+      "background": {
+        "line": "Get order alerts even when the dashboard is closed",
+        "showSteps": "Show steps",
+        "title": "Get order alerts even when the dashboard is closed",
+        "intro": "Notifications are on. Follow these steps on your {{device}} so alerts also arrive, with sound, when this tab or the browser is closed.",
+        "device": {
+          "windows": "Windows computer",
+          "mac": "Mac",
+          "linux": "Linux computer",
+          "android": "Android phone",
+          "ios": "iPhone / iPad",
+          "other": "device"
+        },
+        "steps": {
+          "windows": [
+            "Open Windows notification settings (button below) and turn on notifications for Google Chrome, with sound.",
+            "Turn off Do not disturb.",
+            "In Chrome, open Settings → System and turn on \"Continue running background apps when Google Chrome is closed\"."
+          ],
+          "mac": [
+            "Open Mac notification settings (button below), select Google Chrome and turn on Allow notifications and \"Play sound for notifications\".",
+            "Turn off Focus / Do not disturb.",
+            "Close the Chrome window instead of quitting Chrome - after Cmd+Q no alerts arrive."
+          ],
+          "linux": [
+            "In your desktop's notification settings, keep notifications for Google Chrome on, with sound.",
+            "In Chrome, open Settings → System and turn on \"Continue running background apps when Google Chrome is closed\"."
+          ],
+          "android": [
+            "Open phone Settings → Apps → Chrome → Notifications and keep them on, with sound.",
+            "Alerts then arrive even when Chrome is closed."
+          ],
+          "ios": [
+            "In Safari, tap Share → Add to Home Screen.",
+            "Open USTART from the home screen and turn on notifications there. Alerts only arrive in the home-screen app (iOS 16.4 or later)."
+          ],
+          "other": [
+            "In your device's settings, keep notifications for your browser on, with sound.",
+            "Keep the browser running in the background; alerts can't arrive while it is fully closed."
+          ]
+        },
+        "openSettings": "Open notification settings",
+        "done": "Done"
+      }
     },
     "addonLibrary": {
       "searchGroups": "Search groups",

@@ -29,6 +29,13 @@ const Orders = lazy(() =>
     default: module.Orders,
   })),
 );
+// 2026-12-01: Order History (sidebar Operations → Order History, path /dashboard/history - the link existed,
+// the page didn't).
+const OrderHistory = lazy(() =>
+  import("@/features/dashboard/outlets/history/OrderHistory").then((module) => ({
+    default: module.OrderHistory,
+  })),
+);
 // 2026-11-12: Outlet Schedule (sidebar Operations → Outlet Schedule, path /dashboard/status, which
 // used to fall through to Coming Soon). The path is kept so existing links still work.
 const OutletSchedule = lazy(() =>
@@ -295,6 +302,10 @@ export const router = createBrowserRouter([
               {
                 path: "orders",
                 element: withSuspense(Orders),
+              },
+              {
+                path: "history",
+                element: withSuspense(OrderHistory),
               },
               {
                 path: "offers",

@@ -23,6 +23,7 @@ export const DashboardHeader = ({ user, onMenuClick }: DashboardHeaderProps) => 
     const getPageTitle = (pathname: string) => {
         if (pathname.includes('/menu')) return t('common.titles.menu');
         if (pathname.includes('/orders')) return t('common.titles.orders');
+        if (pathname.includes('/dashboard/history')) return t('common.titles.history'); // 2026-12-01
         if (pathname.includes('/reports')) return t('common.titles.reports');
         if (pathname.includes('/settings')) return t('common.titles.settings');
         if (pathname.includes('/dashboard/status')) return t('common.titles.schedule'); // 2026-11-12

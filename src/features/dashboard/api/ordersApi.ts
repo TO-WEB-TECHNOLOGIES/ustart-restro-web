@@ -19,6 +19,49 @@ export interface OrderCounts {
 
 const BASE = '/api/v1/restro/orders';
 
+/**
+ * 2026-12-01: order history (GET /api/v1/restro/orders/history). Outcome is from the restaurant's side; the
+ * seller view ends at pickup, so anything picked up counts as COMPLETED.
+ */
+/** TanStack Query key prefix for history pages (removed on logout: they hold customer names). */
+export const ORDER_HISTORY_KEY = 'orderHistory';
+
+export type OrderOutcome = 'ALL' | 'COMPLETED' | 'REJECTED' | 'CANCELLED' | 'NOT_ACCEPTED';
+
+export interface OrderHistoryQuery {
+    restroId?: string;
+    from: string; // yyyy-MM-dd (IST day, inclusive)
+    to: string;
+    outcome: OrderOutcome;
+    q?: string; // 10-digit mobile, order id, or part of the customer's name
+    page: number;
+    size: number;
+}
+
+export interface OrderHistorySummary {
+    from: string;
+    to: string;
+    orders: number;
+    completed: number;
+    rejected: number;
+    cancelled: number;
+    notAccepted: number;
+    completedOrderValue: number;
+}
+
+export interface OrderHistoryRow {
+    order: Order;
+    outcome: Exclude<OrderOutcome, 'ALL'>;
+}
+
+/** Same rules as the backend's RestroOrderOutcome (status codes in orderMapper). */
+const outcomeOf = (dto: RestroOrderDto): Exclude<OrderOutcome, 'ALL'> => {
+    if ((dto.status === 10 || dto.status === 12) && dto.restroStatus === 6) return 'NOT_ACCEPTED';
+    if (dto.status === 9 || dto.status === 11) return 'REJECTED';
+    if (dto.status === 10 || dto.status === 12) return 'CANCELLED';
+    return 'COMPLETED';
+};
+
 export const ordersApi = {
     list: async (tab: OrderListTab, restroId: string | undefined, page: number, size: number)
         : Promise<{ orders: Order[]; totalItems: number; hasMore: boolean }> => {
@@ -39,6 +82,16 @@ export const ordersApi = {
         toOrder((await api.post(`${BASE}/${orderId}/ready`)).data),
     cancel: async (orderId: string, reason: string): Promise<Order> =>
         toOrder((await api.post(`${BASE}/${orderId}/cancel`, { reason })).data),
+    history: async ({ q, ...params }: OrderHistoryQuery)
+        : Promise<{ rows: OrderHistoryRow[]; totalItems: number; hasMore: boolean; summary: OrderHistorySummary }> => {
+        const { data } = await api.get(`${BASE}/history`, { params: { ...params, q: q?.trim() || undefined } });
+        return {
+            rows: (data.items as RestroOrderDto[]).map((dto) => ({ order: toOrder(dto), outcome: outcomeOf(dto) })),
+            totalItems: data.totalItems,
+            hasMore: data.hasMore,
+            summary: data.summary,
+        };
+    },
 };
 
 /** Stream paths (api/sse.ts); restroId omitted = all outlets in scope. */

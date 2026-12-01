@@ -43,6 +43,7 @@
       "createOffer": "ऑफर बनाएं"
     },
     "titles": {
+      "history": "ऑर्डर हिस्ट्री",
       "overview": "डैशबोर्ड अवलोकन",
       "menu": "मेनू प्रबंधन",
       "orders": "ऑर्डर अवलोकन",
@@ -637,6 +638,7 @@
     "terms": "क्लिक करके, आप USTART <1>नियम और शर्तों</1> से सहमत हैं।"
   },
   "dashboard": {
+    "history": {"from": "से", "to": "तक", "searchPlaceholder": "ऑर्डर आईडी, ग्राहक के नाम या मोबाइल से खोजें", "rangeError": "अधिकतम {{days}} दिनों की अवधि चुनें, और 'से' की तारीख 'तक' से पहले या उसी दिन हो।", "outcomes": {"ALL": "सभी", "COMPLETED": "पूरे हुए", "REJECTED": "अस्वीकार किए", "CANCELLED": "रद्द हुए", "NOT_ACCEPTED": "स्वीकार नहीं हुए"}, "summary": {"orders": "ऑर्डर", "completed": "पूरे हुए", "completedValue": "पूरे हुए ऑर्डर का मूल्य", "rejected": "अस्वीकार किए", "cancelled": "रद्द हुए", "notAccepted": "स्वीकार नहीं हुए"}, "loading": "ऑर्डर लोड हो रहे हैं…", "loadFailed": "आपकी ऑर्डर हिस्ट्री लोड नहीं हो सकी। कृपया फिर से कोशिश करें।", "emptyTitle": "कोई ऑर्डर नहीं मिला", "emptyBody": "दूसरी तारीख, फ़िल्टर या खोज आज़माएं।", "itemCount_one": "{{count}} आइटम", "itemCount_other": "{{count}} आइटम", "cod": "कैश ऑन डिलीवरी", "paidOnline": "ऑनलाइन भुगतान", "viewItems": "आइटम देखें", "total_one": "{{count}} ऑर्डर", "total_other": "{{count}} ऑर्डर", "page": "पेज {{page}}", "prev": "पिछला पेज", "next": "अगला पेज"},
     "notifications": {
       "push": {
         "view": "ऑर्डर देखें",
@@ -657,7 +659,51 @@
       "testTitle": "USTART सूचनाएं चालू हैं",
       "testBody": "नए ऑर्डर के अलर्ट आपको यहां मिलेंगे।",
       "emptyTitle": "कोई नई सूचना नहीं",
-      "emptyBody": "कुछ होने पर हम आपको बताएंगे।"
+      "emptyBody": "कुछ होने पर हम आपको बताएंगे।",
+      "background": {
+        "line": "डैशबोर्ड बंद होने पर भी ऑर्डर अलर्ट पाएं",
+        "showSteps": "तरीका देखें",
+        "title": "डैशबोर्ड बंद होने पर भी ऑर्डर अलर्ट पाएं",
+        "intro": "सूचनाएं चालू हैं। अपने {{device}} पर ये कदम करें, ताकि यह टैब या ब्राउज़र बंद होने पर भी आवाज़ के साथ अलर्ट मिलें।",
+        "device": {
+          "windows": "Windows कंप्यूटर",
+          "mac": "Mac",
+          "linux": "Linux कंप्यूटर",
+          "android": "Android फ़ोन",
+          "ios": "iPhone / iPad",
+          "other": "डिवाइस"
+        },
+        "steps": {
+          "windows": [
+            "Windows की सूचना सेटिंग खोलें (नीचे बटन) और Google Chrome की सूचनाएं आवाज़ के साथ चालू करें।",
+            "Do not disturb बंद करें।",
+            "Chrome में Settings → System खोलें और \"Continue running background apps when Google Chrome is closed\" चालू करें।"
+          ],
+          "mac": [
+            "Mac की सूचना सेटिंग खोलें (नीचे बटन), Google Chrome चुनें और Allow notifications व \"Play sound for notifications\" चालू करें।",
+            "Focus / Do not disturb बंद करें।",
+            "Chrome को बंद (Cmd+Q) करने के बजाय सिर्फ़ उसकी विंडो बंद करें - Cmd+Q के बाद अलर्ट नहीं आते।"
+          ],
+          "linux": [
+            "अपने डेस्कटॉप की सूचना सेटिंग में Google Chrome की सूचनाएं आवाज़ के साथ चालू रखें।",
+            "Chrome में Settings → System खोलें और \"Continue running background apps when Google Chrome is closed\" चालू करें।"
+          ],
+          "android": [
+            "फ़ोन की Settings → Apps → Chrome → Notifications खोलें और सूचनाएं आवाज़ के साथ चालू रखें।",
+            "फिर Chrome बंद होने पर भी अलर्ट आते हैं।"
+          ],
+          "ios": [
+            "Safari में Share → Add to Home Screen दबाएं।",
+            "होम स्क्रीन से USTART खोलें और वहीं सूचनाएं चालू करें। अलर्ट सिर्फ़ होम स्क्रीन ऐप में आते हैं (iOS 16.4 या नया)।"
+          ],
+          "other": [
+            "अपने डिवाइस की सेटिंग में ब्राउज़र की सूचनाएं आवाज़ के साथ चालू रखें।",
+            "ब्राउज़र को बैकग्राउंड में चलने दें; पूरी तरह बंद होने पर अलर्ट नहीं आ सकते।"
+          ]
+        },
+        "openSettings": "सूचना सेटिंग खोलें",
+        "done": "हो गया"
+      }
     },
     "addonLibrary": {
       "searchGroups": "समूह खोजें",

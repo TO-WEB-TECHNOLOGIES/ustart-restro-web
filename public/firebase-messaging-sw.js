@@ -10,8 +10,9 @@
  * URL (?apiKey=…&projectId=…&messagingSenderId=…&appId=…). The config is public by design.
  * The compat build is loaded from Google's CDN; keep its version equal to the "firebase" package version.
  */
-importScripts('https://www.gstatic.com/firebasejs/11.10.0/firebase-app-compat.js');
-importScripts('https://www.gstatic.com/firebasejs/11.10.0/firebase-messaging-compat.js');
+// 2026-12-01: 13.4.0 = the installed "firebase" package (was 11.10.0, which didn't match it).
+importScripts('https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js');
+importScripts('https://www.gstatic.com/firebasejs/13.4.0/firebase-messaging-compat.js');
 
 const params = new URL(self.location.href).searchParams;
 const config = {
@@ -38,6 +39,9 @@ if (config.apiKey && config.projectId && config.messagingSenderId && config.appI
       tag: data.orderId ? `order-${data.orderId}` : undefined,
       renotify: true,
       requireInteraction: urgent,
+      // 2026-12-01 (user request: a sound with the tab closed): a worker can't play our chime, so the
+      // notification is explicitly not silent - the OS plays its notification sound (OS settings decide).
+      silent: false,
       data: { url: data.url || ORDERS_URL },
     });
   });

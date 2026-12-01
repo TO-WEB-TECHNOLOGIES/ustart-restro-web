@@ -908,3 +908,55 @@ MenuEditor (outlet — handles edit/stock/taxes/charges/new/review paths)
   permission is granted - only for accounts with a brand. Logout calls `unregisterPushToken(token)` before
   the access token is cleared (DELETE needs the bearer). The token is kept in sessionStorage only.
 - **Gotcha:** no Firebase env vars = push silently off (by design); check the browser console warning.
+
+## 2026-12-01 — Order History page (/dashboard/history)
+- The sidebar already linked "Order History" to `/dashboard/history`, but no route existed. Now
+  `features/dashboard/outlets/history/OrderHistory.tsx`, on `GET /api/v1/restro/orders/history`
+  (`ordersApi.history`).
+- Filters: date range (default last 7 days, max 90, enforced by the backend too), outcome pill tabs
+  (All / Completed / Rejected / Cancelled / Not accepted), debounced search (order id, 10-digit mobile,
+  customer name). Totals cards cover the whole range + outlet, not the tab or search.
+- Uses the header's outlet selection (`useSelectedOutlet`, now exported from `useOrdersData`) and reuses
+  `OrderItemsModal` + `toOrder`. Row outcome is derived client-side with the same rules as the backend's
+  `RestroOrderOutcome` (`ordersApi.outcomeOf`) - keep the two in step.
+- TanStack Query key `ORDER_HISTORY_KEY`; `logout()` removes it (customer names).
+
+## 2026-12-01 — Alerts with the dashboard / Chrome closed: one-click setup
+- **Browser limits (can't be coded around):** web push only reaches a running browser. Windows/Linux Chrome
+  needs "Continue running background apps when Google Chrome is closed"; macOS Cmd+Q stops pushes; Android
+  works closed; iOS only from Add to Home Screen (16.4+). A closed tab can't play our chime (service workers
+  have no audio, browsers ignore custom notification sounds) - the SW now sets `silent: false` so the OS
+  plays its sound.
+- `NotificationPermissionBanner` is now the full setup: step 1 enable (or the blocked message + copy
+  `chrome://settings/content/notifications`), step 2 `OsAlertSetup` OS buttons (detected OS pre-selected via
+  `lib/clientOs.ts`; Windows/macOS open OS notification settings with `ms-settings:` /
+  `x-apple.systempreferences:` links; Chrome pages can't be opened by a site, so they're copied). The bell
+  has the same controls. After notifications are on, "Got it" hides the banner per browser (localStorage
+  `ustart-alert-setup-done`, deliberately not reset on logout - it's a device setting).
+- New shadcn `toggle.tsx` / `toggle-group.tsx` on the installed `radix-ui` package (no install).
+- **Bug fixed:** `public/firebase-messaging-sw.js` loaded Firebase compat 11.10.0 while package.json has
+  `firebase` 13.4.0; now 13.4.0. Keep the two equal on every upgrade.
+- The deep links are untested on real machines - if one fails on some OS version, fall back to the hint text.
+
+## 2026-12-01 — Notification setup simplified (user correction, same day)
+- Replaces the entry above's UI. **Home banner** is back to the original: only while permission is 'default',
+  one button for the browser's Allow prompt + "Not now". No OS buttons, no chrome:// links (user: not wanted).
+- **Bell** (once notifications are allowed): one short line "Get order alerts even when the dashboard is
+  closed" + "Show steps" -> `BackgroundAlertsDialog`, which shows only the detected device's steps
+  (`lib/clientOs.ts`; general steps when unknown) and, on Windows/macOS, a button that opens the OS
+  notification settings.
+- The modal also opens by itself while notifications are allowed, until closed once in this session
+  (`store/backgroundAlerts.ts`, sessionStorage `ustart-background-alerts-dismissed`). A site can't read OS
+  settings, so "not set up" can only mean "not dismissed this session".
+- Removed: `OsAlertSetup.tsx`, `components/ui/toggle.tsx` / `toggle-group.tsx` (added earlier the same day,
+  now unused), the `setup.*` texts (replaced by `dashboard.notifications.background.*`).
+- 2026-12-01 (later): logout now also clears `ustart-background-alerts-dismissed` (`resetBackgroundAlerts`),
+  next to the existing `useNotificationStore.reset()` (banner "Not now"), so the next login on the tab
+  starts fresh. The push token key is already cleared by `unregisterPushToken`.
+- 2026-12-01 (later): the bell shows "Turn on notifications" whenever notifications aren't on, including
+  blocked. Blocked can't reopen the browser prompt; the click re-checks (allowed meanwhile = turns on,
+  else the existing blocked toast).
+- 2026-12-01 (later, user decision): the banner's "Not now" is no longer persisted (`useNotificationStore`
+  dropped zustand `persist`; the old `notification-prompt` sessionStorage key is removed on load). While
+  permission is 'default' the banner shows on every page load and login, and the bell always has the
+  Enable button. Once allowed, nothing changes (bell line + steps modal, once per session).
