@@ -889,3 +889,22 @@ MenuEditor (outlet — handles edit/stock/taxes/charges/new/review paths)
   - Android Chrome can't create notifications outside a service worker, so the test notification is skipped there, though the permission still gets set.
 - **Not yet:** nothing sends real alerts. Phase 2 is the notification stream (new orders, etc.) feeding the bell list and showing notifications while the tab is hidden. Phase 3 is Web Push (FCM + service worker) for alerts with the browser closed.
 - **New i18n keys (en + hi):** `dashboard.notifications.*` (the bell's old hard-coded English empty state now goes through `t()` too).
+
+## 2026-12-01 — Browser notifications, phase 2: Firebase web push
+- **What:** order alerts now come from the backend through Firebase Cloud Messaging (same Firebase project
+  as the customer app): new order, accept window running out (2 min before auto-cancel), order cancelled by
+  the customer / USTART. Contract: `ustart-backend/docs/integration-docs/push-notifications.md`.
+- **Files:** `src/lib/firebaseMessaging.ts` (the only Firebase code: config from `VITE_FIREBASE_*`, token
+  register / unregister, foreground listener), `public/firebase-messaging-sw.js` (background notifications
+  + click → `/dashboard/orders`), `src/lib/alertSound.ts` (Web Audio chime, no asset),
+  `features/notifications/hooks/usePushNotifications.ts` (mounted in `DashboardLayout`).
+- **Behaviour (user decision):** a visible dashboard tab gets a sonner toast + chime, never a system popup;
+  hidden tab / background browser → the service worker's system notification. The order list still updates
+  from the SSE order stream; pushes only alert.
+- **Why the SW gets its config in the URL:** files in `public/` aren't processed by Vite, so they can't read
+  `import.meta.env`. The web config is public by design. Keep the CDN compat version in the SW equal to the
+  `firebase` npm version.
+- **Token lifecycle:** registered (`POST /api/v1/fcm-tokens`, platform WEB) on every dashboard load once
+  permission is granted - only for accounts with a brand. Logout calls `unregisterPushToken(token)` before
+  the access token is cleared (DELETE needs the bearer). The token is kept in sessionStorage only.
+- **Gotcha:** no Firebase env vars = push silently off (by design); check the browser console warning.

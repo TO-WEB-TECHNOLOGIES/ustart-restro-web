@@ -639,6 +639,12 @@
   },
   "dashboard": {
     "notifications": {
+      "push": {
+        "view": "View orders",
+        "newOrder": { "title": "New order {{orderId}}", "body": "Accept it before it is auto-cancelled." },
+        "acceptReminder": { "title": "Order {{orderId}} is waiting", "body": "Accept it in the next 2 minutes or it will be cancelled." },
+        "cancelled": { "title": "Order {{orderId}} cancelled", "body": "Don't prepare it. Check the order for details." }
+      },
       "title": "Notifications",
       "promptTitle": "Get alerts for new orders",
       "promptBody": "Turn on browser notifications so you don't miss an order, even when this tab is in the background.",

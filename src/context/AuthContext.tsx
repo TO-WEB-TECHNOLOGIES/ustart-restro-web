@@ -12,6 +12,7 @@ import { OUTLET_STATUS_KEY } from '@/features/dashboard/hooks/useOutletStatus';
 import { OUTLET_INFO_KEY } from '@/features/dashboard/hooks/useOutletInfo';
 import { useMenuStore } from '@/features/dashboard/store/useMenuStore';
 import { useNotificationStore } from '@/features/notifications/store/useNotificationStore';
+import { unregisterPushToken } from '@/lib/firebaseMessaging';
 
 interface User {
     id: string;
@@ -186,6 +187,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 // Network/server failure shouldn't block local cleanup below.
             });
         }
+
+        // 2026-12-01: stop this user's order pushes on this browser (before the token below is cleared).
+        void unregisterPushToken(token);
 
         setToken(null);
         setUser(null);

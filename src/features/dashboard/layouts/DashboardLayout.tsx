@@ -7,6 +7,7 @@ import { DashboardHeader } from "../components/DashboardHeader";
 import { LogoutConfirmationModal } from "@/components/ui/logout-confirmation-modal";
 import { useOrderCountsStream } from "../hooks/useOrdersData";
 import { NotificationPermissionBanner } from "@/features/notifications/components/NotificationPermissionBanner";
+import { usePushNotifications } from "@/features/notifications/hooks/usePushNotifications";
 
 export const DashboardLayout = () => {
   const { user, logout } = useAuth();
@@ -18,6 +19,8 @@ export const DashboardLayout = () => {
   useRestaurantDetails();
   // 2026-11-16: live sidebar order counts for the outlet chosen in the header (replaces mock polling).
   useOrderCountsStream();
+  // 2026-12-01: web push (new order, accept reminder, cancellation): token registration + in-tab toasts.
+  usePushNotifications();
 
   const handleLogout = () => {
     // logout() clears the draft_settings_ sessionStorage keys and every dashboard store.

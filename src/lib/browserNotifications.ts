@@ -3,9 +3,9 @@
  * `window.Notification` directly (it doesn't exist on older iOS Safari, and the API only works on HTTPS
  * or localhost).
  *
- * Phase 1 only asks for permission; the notification stream that actually shows order alerts comes next
- * (phase 2). Notifications driven by the dashboard's streams only work while a dashboard tab is open
- * (hidden or minimised is fine); alerts with the browser closed would need Web Push (phase 3).
+ * Phase 1 asks for permission. 2026-12-01 (phase 2): the alerts themselves are Firebase web push
+ * (lib/firebaseMessaging.ts + public/firebase-messaging-sw.js), so they arrive with the tab hidden or the
+ * browser in the background, not only while the dashboard is open.
  */
 
 /** 'unsupported' = this browser / page can't show notifications at all. */
