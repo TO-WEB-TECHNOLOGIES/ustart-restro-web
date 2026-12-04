@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useLiveOrders } from "../../hooks/useOrdersData";
+import { useFocusedOrder } from "../../hooks/useFocusedOrder";
 import { OrdersTabs } from "../../components/orders/OrdersTabs";
 import { ActiveOrderCard } from "../../components/orders/ActiveOrderCard";
 import { ProcessingOrderCard } from "../../components/orders/ProcessingOrderCard";
@@ -17,6 +18,8 @@ export const Orders = () => {
 
     // Active tabs: oldest first (work on those first). Completed arrives newest first; keep it.
     const sortedOrders = activeTab === 'Completed' ? orders : [...orders].sort((a, b) => a.createdAt - b.createdAt);
+    // 2026-12-03: ?orderId= from a notification - opens that order's tab and highlights its card.
+    const highlightedId = useFocusedOrder(setActiveTab, sortedOrders.map(o => o.id));
 
     return (
         <div className="space-y-6 max-w-[1600px] p-4 md: p-6 mb-8 pb-20 w-full h-full relative">
@@ -49,7 +52,13 @@ export const Orders = () => {
             ) : (
                 <div className="flex flex-col gap-6 w-full">
                     {sortedOrders.map(order => (
-                        activeTab === 'New' ? (
+                        // id + ring: the notification target (useFocusedOrder scrolls to it).
+                        <div
+                            key={order.id}
+                            id={`order-${order.id}`}
+                            className={`rounded-2xl transition-shadow ${highlightedId === order.id ? 'ring-4 ring-secondary-orange/70 dark:ring-brown/80' : ''}`}
+                        >
+                        {activeTab === 'New' ? (
                             <ActiveOrderCard
                                 key={order.id}
                                 order={order}
@@ -66,7 +75,8 @@ export const Orders = () => {
                                 onCancel={(reason: string) => actions.cancelOrder(order.id, reason)}
                                 onShowMore={setSelectedOrderForItems}
                             />
-                        )
+                        )}
+                        </div>
                     ))}
                 </div>
             )}

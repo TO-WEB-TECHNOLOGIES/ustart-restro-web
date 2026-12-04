@@ -8,6 +8,7 @@ import { LogoutConfirmationModal } from "@/components/ui/logout-confirmation-mod
 import { useOrderCountsStream } from "../hooks/useOrdersData";
 import { NotificationPermissionBanner } from "@/features/notifications/components/NotificationPermissionBanner";
 import { usePushNotifications } from "@/features/notifications/hooks/usePushNotifications";
+import { DeactivatedOffersDialog } from "../components/offers/DeactivatedOffersDialog";
 
 export const DashboardLayout = () => {
   const { user, logout } = useAuth();
@@ -66,6 +67,8 @@ export const DashboardLayout = () => {
           <NotificationPermissionBanner />
           <Outlet />
         </main>
+        {/* 2026-12-04: lists offers switched off by a dish / category delete (menu editor, any page). */}
+        <DeactivatedOffersDialog />
       </div>
 
       <LogoutConfirmationModal

@@ -65,6 +65,10 @@ export interface OfferSpecificationDTO {
     itemsToBePurchased: number | null;
     itemToGetForFree: number | null;
     isDeliveryFree: boolean | null;
+    // 2026-12-04: the dish / category this rule names was deleted from the menu.
+    categoryDeleted?: boolean | null;
+    itemToBePurchasedDeleted?: boolean | null;
+    itemForFreeDeleted?: boolean | null;
 }
 
 /**
@@ -88,6 +92,11 @@ export interface RestaurantOfferDTO {
     offerCreationType: 'CREATED_BY_RESTRO' | 'ENROLLED_BY_RESTRO';
     createdAt: string;
     specifications: OfferSpecificationDTO[];
+    /**
+     * 2026-12-04: a rule names a deleted dish / category. The delete switched the offer off; the backend
+     * refuses to resume it until its dishes are changed (BOGO page).
+     */
+    needsMenuChange?: boolean;
 }
 
 /** PATCH body: pause/resume (isActive) or end early (endingDateTime, only earlier). */

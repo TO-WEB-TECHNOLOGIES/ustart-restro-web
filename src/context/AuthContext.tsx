@@ -13,6 +13,8 @@ import { OUTLET_INFO_KEY } from '@/features/dashboard/hooks/useOutletInfo';
 import { useMenuStore } from '@/features/dashboard/store/useMenuStore';
 import { useNotificationStore } from '@/features/notifications/store/useNotificationStore';
 import { resetBackgroundAlerts } from '@/features/notifications/store/backgroundAlerts';
+import { useNotificationInbox } from '@/features/notifications/store/useNotificationInbox';
+import { clearInboxPushes } from '@/lib/pushInbox';
 import { unregisterPushToken } from '@/lib/firebaseMessaging';
 import { ORDER_HISTORY_KEY } from '@/features/dashboard/api/ordersApi';
 
@@ -43,6 +45,9 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+/** 2026-12-04: on tab return / network back, refresh when the access token has less than this left. */
+const NEAR_EXPIRY_MS = 2 * 60 * 1000;
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const [user, setUser] = useState<User | null>(null);
@@ -127,35 +132,54 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // Proactive silent refresh, ~60s before the access token actually
-    // expires, instead of waiting for expiry and hard-logging-out. Only
-    // falls back to a forced logout if the refresh call itself fails (idle
-    // window lapsed, 8h cap hit, or the session was revoked) - see the
-    // session-policy table in ustart-backend's docs/internal/authentication.md.
+    // Proactive silent refresh. Only falls back to a forced logout if the refresh call itself fails (idle
+    // window lapsed, cap hit, or the session was revoked) - see the session-policy table in
+    // ustart-backend's docs/internal/authentication.md.
+    // 2026-12-04: refreshes at half the token's remaining life (~7.5 min) instead of 60 s before expiry.
+    // 60 s was too little slack: a timer delayed by a sleeping laptop or a frozen background tab missed it.
     useEffect(() => {
         if (!token) return;
         const decoded = decodeToken(token);
         if (!decoded?.exp) return;
 
-        const expiryTime = decoded.exp * 1000;
-        const refreshInMs = Math.max(expiryTime - Date.now() - 60_000, 0);
-
-        const timeoutId = setTimeout(async () => {
-            try {
-                const newToken = await refreshAccessToken();
-                initializeAuth(newToken);
-            } catch {
-                // Unlike a manual logout, this happens without the user asking for
-                // it — tell them why they were signed out instead of silently
-                // bouncing them to the landing page.
-                toast.error('Your session has expired. Please log in again.');
-                logout();
-            }
-        }, refreshInMs);
-
+        const refreshInMs = Math.max((decoded.exp * 1000 - Date.now()) / 2, 0);
+        const timeoutId = setTimeout(() => void silentRefresh(), refreshInMs);
         return () => clearTimeout(timeoutId);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [token]);
+
+    // 2026-12-04: timers don't run while the laptop sleeps or Chrome freezes the tab, so also check when
+    // the tab is shown again or the network returns, and refresh right away if the token is (nearly)
+    // expired - the dashboard recovers on return instead of failing its first API call.
+    useEffect(() => {
+        if (!token) return;
+        const check = () => {
+            if (document.visibilityState !== 'visible') return;
+            const exp = decodeToken(token)?.exp;
+            if (exp && exp * 1000 - Date.now() < NEAR_EXPIRY_MS) void silentRefresh();
+        };
+        document.addEventListener('visibilitychange', check);
+        window.addEventListener('online', check);
+        return () => {
+            document.removeEventListener('visibilitychange', check);
+            window.removeEventListener('online', check);
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [token]);
+
+    /** Refreshes the access token; a failed refresh means the session is over. */
+    const silentRefresh = async () => {
+        try {
+            const newToken = await refreshAccessToken();
+            initializeAuth(newToken);
+        } catch {
+            // Unlike a manual logout, this happens without the user asking for
+            // it — tell them why they were signed out instead of silently
+            // bouncing them to the landing page.
+            toast.error('Your session has expired. Please log in again.');
+            logout();
+        }
+    };
 
     const login = (newToken: string) => {
         initializeAuth(newToken);
@@ -219,6 +243,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         useNotificationStore.getState().reset();
         // 2026-12-01 (user request): the closed-dashboard steps modal's "closed this session" flag too.
         resetBackgroundAlerts();
+        // 2026-12-03: the bell's notification list (localStorage) and anything the service worker saved
+        // for it - a shared computer's next account must not see this outlet's orders.
+        useNotificationInbox.getState().reset();
+        void clearInboxPushes();
         // 2026-10-27: the add-on library page keeps its reads in TanStack Query, not a store.
         queryClient.removeQueries({ queryKey: [ADDON_LIBRARY_KEY] });
         // 2026-12-01: order history pages hold customer names.

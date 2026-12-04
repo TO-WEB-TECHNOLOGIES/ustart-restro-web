@@ -6,7 +6,9 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useAuth } from '@/context/AuthContext';
 import { useNotificationPermission } from '../hooks/useNotificationPermission';
 import { backgroundAlertsDismissed, dismissBackgroundAlerts } from '../store/backgroundAlerts';
+import { useNotificationInbox } from '../store/useNotificationInbox';
 import { BackgroundAlertsDialog } from './BackgroundAlertsDialog';
+import { NotificationList } from './NotificationList';
 
 /**
  * 2026-11-30: the header bell, now a shadcn Popover (was a hand-rolled dropdown with its own outside-click
@@ -19,6 +21,9 @@ import { BackgroundAlertsDialog } from './BackgroundAlertsDialog';
  * dashboard is closed" with a button that opens the steps for this device (BackgroundAlertsDialog). The
  * modal also opens by itself while notifications are allowed and it hasn't been closed in this session
  * (sessionStorage, store/backgroundAlerts.ts) - only for accounts with a brand, like the banner.
+ * 2026-12-03 (user request): the list below is now the received notifications (NotificationList,
+ * useNotificationInbox) instead of a fixed empty state. The badge shows the unread count; the red dot
+ * still means "notifications aren't turned on" when nothing is unread.
  */
 export const NotificationBell = () => {
     const { t } = useTranslation();
@@ -26,6 +31,9 @@ export const NotificationBell = () => {
     const { user } = useAuth();
     const [stepsOpen, setStepsOpen] = useState(false);
     const [dismissed, setDismissed] = useState(backgroundAlertsDismissed);
+    // Controlled so opening a notification closes the popover.
+    const [open, setOpen] = useState(false);
+    const unread = useNotificationInbox(state => state.items.filter(i => !i.read).length);
     // Derived, not an effect: opens as soon as permission becomes 'granted' (e.g. right after enabling).
     const autoOpen = !!user?.brandId && permission === 'granted' && !dismissed;
 
@@ -39,7 +47,7 @@ export const NotificationBell = () => {
 
     return (
         <>
-            <Popover>
+            <Popover open={open} onOpenChange={setOpen}>
                 <PopoverTrigger asChild>
                     <button
                         type="button"
@@ -47,7 +55,11 @@ export const NotificationBell = () => {
                         className="relative w-9 h-9 md:w-10 md:h-10 flex items-center justify-center rounded-full hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-400 transition-colors"
                     >
                         <Bell className="w-5 h-5" />
-                        {permission === 'default' && (
+                        {unread > 0 ? (
+                            <span className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-4 text-center border border-white dark:border-slate-900">
+                                {unread > 9 ? '9+' : unread}
+                            </span>
+                        ) : permission === 'default' && (
                             <span className="absolute top-2.5 right-2.5 w-2 h-2 bg-red-500 rounded-full border border-white dark:border-slate-900" />
                         )}
                     </button>
@@ -77,17 +89,7 @@ export const NotificationBell = () => {
                         </div>
                     )}
 
-                    <div className="py-6 flex flex-col items-center justify-center text-center">
-                        <div className="w-12 h-12 bg-slate-50 dark:bg-slate-700/50 rounded-full flex items-center justify-center mb-3 text-slate-300 dark:text-slate-500">
-                            <Bell className="w-6 h-6" />
-                        </div>
-                        <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">
-                            {t('dashboard.notifications.emptyTitle')}
-                        </p>
-                        <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
-                            {t('dashboard.notifications.emptyBody')}
-                        </p>
-                    </div>
+                    <NotificationList onNavigate={() => setOpen(false)} />
                 </PopoverContent>
             </Popover>
             <BackgroundAlertsDialog open={stepsOpen || autoOpen} onOpenChange={onStepsOpenChange} />

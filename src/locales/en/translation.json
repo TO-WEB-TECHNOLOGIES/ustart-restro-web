@@ -659,8 +659,11 @@
       "blockedToast": "Notifications were blocked. You can allow them from the lock icon next to the address bar.",
       "testTitle": "USTART notifications are on",
       "testBody": "You'll get alerts here for new orders.",
-      "emptyTitle": "No new notifications",
-      "emptyBody": "We'll let you know when something happens.",
+      "emptyTitle": "No notifications yet",
+      "emptyBody": "Order alerts you receive will show here.",
+      "markAllRead": "Mark all as read",
+      "clearAll": "Clear all",
+      "unread": "Unread",
       "background": {
         "line": "Get order alerts even when the dashboard is closed",
         "showSteps": "Show steps",
@@ -974,6 +977,13 @@
         "daysCount_one": "{{count}} Day",
         "daysCount_other": "{{count}} Days"
       },
+      "deactivatedDialog": {
+        "title_one": "1 offer was turned off",
+        "title_other": "{{count}} offers were turned off",
+        "description": "These offers used what you just deleted from the menu. Change their dishes before turning them on again.",
+        "close": "OK",
+        "goToOffers": "Go to My Offers"
+      },
       "myOffers": {
         "title": "My Offers",
         "subtitle": "Offers running at your outlets, and the ones that have ended.",
@@ -998,7 +1008,8 @@
           "startsIn_other": "Starts in {{count}} days",
           "startsToday": "Starts today"
         },
-        "actions": { "pause": "Pause", "resume": "Resume", "endNow": "End now" },
+        "actions": { "pause": "Pause", "resume": "Resume", "endNow": "End now", "changeDishes": "Change dishes" },
+        "dishDeleted": "A dish in this offer was deleted from your menu, so it was turned off. Change its dishes to turn it on again.",
         "endDialog": {
           "title": "End {{promo}} now?",
           "description": "Customers won't be able to use this offer any more. An ended offer can't be restarted; create a new one to run it again.",
@@ -1868,6 +1879,8 @@
         "markReady": "Mark Ready",
         "complete": "Complete",
         "mins": "{{count}} mins",
+        "prepLess": "Reduce {{count}} mins",
+        "prepMore": "Add {{count}} mins",
         "selectTime": "Select Prep Time",
         "distance": "{{distance}} km",
         "distanceUnit": "km",

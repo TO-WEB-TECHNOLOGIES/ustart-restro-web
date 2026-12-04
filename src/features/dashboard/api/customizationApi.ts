@@ -1,4 +1,5 @@
 import { api } from '@/api/axios';
+import { useDeactivatedOffersStore, type DeactivatedOffer } from '../store/useDeactivatedOffersStore';
 import {
     type AddonGroupLinkDraft,
     type LinkedGroupDTO,
@@ -206,10 +207,12 @@ export const saveGroupCustomizations = async (parentId: number, rows: RowCustomi
         ...toAddonLinkFields(row.addOnGroups),
     });
     const [item, ...variants] = rows;
-    await api.put(`/api/v1/menu/item-groups/${parentId}`, {
+    const { data } = await api.put<{ deactivatedOffers?: DeactivatedOffer[] }>(`/api/v1/menu/item-groups/${parentId}`, {
         item: toRowNode(item),
         variants: variants.map(toRowNode),
     });
+    // 2026-12-04: offers switched off because this save removed a variant they used.
+    useDeactivatedOffersStore.getState().show(data?.deactivatedOffers);
 };
 
 /** A validation problem: an i18n key under dashboard.menuEditor.customizations.errors, plus params. */

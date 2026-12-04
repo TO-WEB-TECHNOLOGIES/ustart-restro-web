@@ -1,4 +1,7 @@
 import axios from 'axios';
+// Neither module imports this file (no circular import, unlike the dashboard stores below).
+import { clearInboxPushes } from '@/lib/pushInbox';
+import { NOTIFICATIONS_STORAGE_KEY } from '@/features/notifications/store/notificationStorageKey';
 
 // TODO: Replace with environment variable later
 // 2026-11-16: exported for the fetch-based SSE client (api/sse.ts), which can't go through axios.
@@ -43,12 +46,26 @@ api.interceptors.request.use(
 // previous attempt was using, so racing separate calls would fail the loser.
 let refreshPromise: Promise<string> | null = null;
 
+const REFRESH_LOCK = 'ustart-auth-refresh';
+
+/**
+ * 2026-12-04: one refresh at a time across ALL tabs of this site (Web Locks API). Every tab shares the
+ * refresh cookie; two tabs refreshing at the same moment sent the same cookie twice, the backend rotated
+ * it for the first and treated the second as token theft (REUSE_DETECTED, seen in pairs 4 ms apart on
+ * 2026-12-04), ending the session in every tab. Inside the lock the second tab sends the cookie the first
+ * one just received. Browsers without Web Locks fall back to the old unlocked call.
+ */
+// async: locks.request returns Promise<Promise<T>> for a promise-returning callback; awaiting flattens it.
+const withRefreshLock = async <T,>(run: () => Promise<T>): Promise<T> => {
+    if (!navigator.locks) return run();
+    return navigator.locks.request(REFRESH_LOCK, run);
+};
+
 /** Exported so AuthContext can call this once at boot (before any access
  * token exists) to silently resume a session from the refresh cookie. */
 export const refreshAccessToken = (): Promise<string> => {
     if (!refreshPromise) {
-        refreshPromise = api
-            .post('/api/v1/auth/refresh')
+        refreshPromise = withRefreshLock(() => api.post('/api/v1/auth/refresh'))
             .then((response) => {
                 const newToken = response.data?.accessToken;
                 if (!newToken) throw new Error('No accessToken in refresh response');
@@ -92,6 +109,10 @@ api.interceptors.response.use(
                 sessionStorage.removeItem('restaurant-storage-v5'); // 2026-11-12: moved from localStorage
                 localStorage.removeItem('ustart-addon-storage');
                 sessionStorage.removeItem('menu-editor-storage');
+                // 2026-12-04: this forced logout skips AuthContext.logout, so the notification list
+                // (localStorage), the worker's inbox and any notification still on screen are cleared here too.
+                localStorage.removeItem(NOTIFICATIONS_STORAGE_KEY);
+                void clearInboxPushes();
 
                 // Should verify if window redirection is the best approach
                 // or if we can use router navigation (but this is outside React context)

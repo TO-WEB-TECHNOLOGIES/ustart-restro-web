@@ -960,3 +960,79 @@ MenuEditor (outlet — handles edit/stock/taxes/charges/new/review paths)
   dropped zustand `persist`; the old `notification-prompt` sessionStorage key is removed on load). While
   permission is 'default' the banner shows on every page load and login, and the bell always has the
   Enable button. Once allowed, nothing changes (bell line + steps modal, once per session).
+
+## 2026-12-03 — Push token re-registered on tab focus
+`usePushNotifications` re-registers the FCM token when the tab becomes visible again (at most every 10 min). Why: on 2026-12-02 a dashboard token died while the tab stayed open and nothing replaced it until a reload, so pushes had no device. No UI change.
+
+## 2026-12-03 — Notification list in the bell; notifications open their order (user request)
+- **List:** `store/useNotificationInbox.ts` (zustand `persist`, localStorage `ustart-notifications`, newest first,
+  max 50). Rows are read/unread; "Mark all as read" and "Clear all"; the bell badge shows the unread count
+  (the red "not turned on" dot only when nothing is unread). `components/NotificationList.tsx` renders it with
+  the favicon per row; known types use our i18n texts, others the push's own title/body.
+- **Two sources:** visible-tab pushes go straight in (`usePushNotifications`). Background pushes are received by
+  the service worker, which has no localStorage, so it writes them to IndexedDB `ustart-push-inbox` and posts
+  `ustart-push-received` to open tabs; `lib/pushInbox.ts` moves them into the list on load, on that message and
+  on tab focus. The DB/store/message names are duplicated in the worker - keep them equal.
+- **Click target:** `/dashboard/orders?orderId=…&restroId=…` from the system notification, the toast and the
+  list. `hooks/useFocusedOrder.ts` switches a different single outlet to the order's outlet, opens the order's
+  tab from its live status (not in the stream after 2 s = finished -> Completed; the stream reports 'live'
+  before its snapshot), scrolls to it, rings it for 4 s, then removes the query. Completed only holds the last
+  50, so an old order may not be found - nothing breaks, it just isn't highlighted.
+- **Firebase console tests** carry a `notification` part: the Firebase SDK shows those itself (no icon, our
+  handler can't change it). The worker now only records them; before, it also showed a second, empty
+  "USTART" notification for them. Our backend pushes are data-only and show `/icon.png`.
+- **Logout** clears the list and the IndexedDB inbox (shared computers: the next account must not see this
+  outlet's orders).
+
+## 2026-12-04 — Logged out after ~15 min idle: causes and fix
+- **How tokens work:** access token = 15-min JWT, in memory only (`api/axios.ts`); refresh token = httpOnly
+  cookie, rotated by every `POST /api/v1/auth/refresh`. `AuthContext` refreshes on a timer, the axios 401
+  interceptor and the SSE client refresh on 401; all share one in-tab `refreshPromise`.
+- **Causes (backend logs 2026-12-04):** (1) restro sessions had a 15-min idle window and the timer fired 60 s
+  before expiry - a sleeping laptop or a frozen background tab missed that minute -> "idle window lapsed";
+  (2) two tabs refreshing at the same moment sent the same cookie -> the second counted as theft
+  (`REUSE_DETECTED`) and ended the session everywhere; (3) the 8-h absolute cap.
+- **Fix:** backend restro policy 12 h idle / 24 h cap (user decision; admin stays 15 min / 8 h).
+  `refreshAccessToken` runs inside a Web Lock (`ustart-auth-refresh`) so tabs refresh one after another;
+  the timer fires at half the token's remaining life; a tab coming back into view (or the network coming
+  back) refreshes at once when under 2 min remain.
+- **Rule:** never call `POST /auth/refresh` outside `refreshAccessToken` - the lock is what keeps several tabs
+  from killing each other's session.
+- 2026-12-04 (later): `withRefreshLock` is `async` - `navigator.locks.request` with a promise-returning
+  callback is typed `Promise<Promise<T>>`, which didn't compile as `Promise<T>`.
+- 2026-12-04 (user request): logout clears notifications on every path. `AuthContext.logout` already reset
+  the list; the axios forced logout (refresh failed) skipped it - it now removes `ustart-notifications`
+  (key in `notifications/store/notificationStorageKey.ts`) and calls `clearInboxPushes`, which also closes
+  this site's notifications still on screen.
+
+## 2026-12-04 — New-order card: prep-time stepper, offer behind "Total Bill" (user request)
+- `ActiveOrderCard`: the prep-time dropdown (5/10/15/20, nothing preselected) is now a shadcn-Button - / +
+  stepper: default 20 min, 5-min steps, 5-60 min (= backend `AcceptOrderRequestDTO` @Min(5) @Max(60)).
+  Accept is usable at once since a time is always set. `dashboard.orders.card.selectTime` is now unused.
+- The restaurant-funded offer (`discountAmount` / `discountCoupon`) is no longer a "PROMO" row in the item
+  list. Hovering, tapping or focusing "Total Bill" (label unchanged) opens the shadcn Tooltip with the offer
+  (or "No offer on this order") and the amount. Kept the tooltip's standard dark style: its arrow is drawn in
+  `primary` inside `components/ui/tooltip.tsx`, so a white box would show a mismatched arrow.
+- Only the New-order card changed; `ProcessingOrderCard` keeps its existing offer display.
+- 2026-12-04 (later, user request): New-order card item rows read "● Aloo Tikki Burger x2 ...... ₹400" -
+  the quantity badge ("x2", was "2x" before the name) follows the name; the price stays on the far right.
+- 2026-12-04 (later, user request): the stepper buttons carry text ("Reduce 5 mins" / "Add 5 mins", en+hi)
+  next to the - / + icons. The "Total Bill" tooltip only exists when the order has an offer; without one the
+  label is plain (`noOffer` text removed). The label + dashed underline is a small `TotalBillLabel` so both
+  cases look identical.
+- 2026-12-04 (later, user request): customer delivery addresses on every order card showed the stored
+  pipe format ("Badshahpur Sohna Rd|Sector 48||Gurugram|..."). `toOrder` now runs them through the existing
+  `formatAddress` (OutletInfo/outletInfoFormat.ts): comma-separated, empty parts dropped. Storage unchanged -
+  the backend still parses the pipes (AddressUtils, geocoding).
+
+## 2026-12-04 — Deleted dishes switch off their offers (user decision)
+- Backend: deleting a dish / category (or removing a variant in an item-group save) switches off running
+  offers that name it and returns them as `deactivatedOffers`; resuming such an offer is refused while
+  `needsMenuChange` is true. Cause: an offer naming deleted dish 14 crashed the offers list.
+- `store/useDeactivatedOffersStore.ts`: `menuApi.deleteMenuItem` / `deleteCategory` and
+  `customizationApi.saveGroupCustomizations` hand `deactivatedOffers` to it (it also invalidates the offers
+  query). `components/offers/DeactivatedOffersDialog.tsx` (mounted in DashboardLayout) lists them with a
+  "Go to My Offers" button. DELETE /menu/categories now answers 200 with a body (was 204).
+- My Offers: a paused offer with `needsMenuChange` shows an amber note and "Change dishes" instead of Resume;
+  it selects the offer's outlet and opens the BOGO page (the only offers that name dishes). The BOGO page no
+  longer ticks deleted dishes, so saving it drops them; then Resume works.

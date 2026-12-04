@@ -33,7 +33,7 @@ export const MyOffers = () => {
   const navigate = useNavigate();
   const k = "dashboard.offers.myOffers.";
 
-  const { selectedAddressId } = useRestaurantStore();
+  const { selectedAddressId, setSelectedAddressId } = useRestaurantStore();
   const allLocations = !selectedAddressId || selectedAddressId === ALL_LOCATIONS_ID;
   const offersQuery = useRestaurantOfferList(allLocations ? undefined : selectedAddressId ?? undefined);
   const updateOffer = useUpdateRestaurantOffer();
@@ -57,6 +57,13 @@ export const MyOffers = () => {
     } finally {
       setBusyId(null);
     }
+  };
+
+  // 2026-12-04: an offer switched off by a dish delete is fixed on the BOGO page (the only offers that name
+  // dishes), which works on the outlet chosen in the header - so select the offer's outlet first.
+  const changeDishes = (offer: RestaurantOfferDTO) => {
+    setSelectedAddressId(offer.restroId);
+    navigate("/dashboard/growth/customer-delighters/bogo");
   };
 
   const confirmEnd = async () => {
@@ -163,6 +170,7 @@ export const MyOffers = () => {
                   busy={busyId === offer.offerId}
                   onTogglePause={togglePause}
                   onEndNow={setEndingOffer}
+                  onChangeDishes={changeDishes}
                 />
               ))}
             </div>

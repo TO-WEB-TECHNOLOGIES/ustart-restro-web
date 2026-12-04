@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { CalendarDays, Crown, Loader2, Pause, Play, Square, Store, Users } from "lucide-react";
+import { AlertTriangle, CalendarDays, Crown, Loader2, Pause, Play, Square, Store, Users, UtensilsCrossed } from "lucide-react";
 import type { RestaurantOfferDTO } from "../../api/restaurantOffersApi";
 import { customerTypeLabelKey } from "../../outlets/growth/offerPayloads";
 import { canEndNow, offerDateRange, offerHeadline, offerTimingLabel } from "./offerSummary";
@@ -23,13 +23,18 @@ interface ActiveOfferCardProps {
   busy: boolean;
   onTogglePause: (offer: RestaurantOfferDTO) => void;
   onEndNow: (offer: RestaurantOfferDTO) => void;
+  /** 2026-12-04: opens the page where this offer's dishes are changed (used when needsMenuChange). */
+  onChangeDishes: (offer: RestaurantOfferDTO) => void;
 }
 
-export const ActiveOfferCard = ({ offer, showOutlet, busy, onTogglePause, onEndNow }: ActiveOfferCardProps) => {
+export const ActiveOfferCard = ({ offer, showOutlet, busy, onTogglePause, onEndNow, onChangeDishes }: ActiveOfferCardProps) => {
   const { t, i18n } = useTranslation();
   const k = "dashboard.offers.myOffers.";
   const minOrder = offer.minOrderAmount > 0 ? t(`${k}minOrder`, { mov: offer.minOrderAmount }) : null;
   const paused = offer.status === "PAUSED";
+  // 2026-12-04 (user decision): switched off by a dish / category delete - Resume becomes "Change dishes"
+  // (the backend refuses a resume until the deleted dish is replaced).
+  const needsMenuChange = paused && !!offer.needsMenuChange;
 
   return (
     <div className="bg-white dark:bg-slate-900 rounded-[24px] p-6 border border-slate-100 dark:border-slate-800 shadow-sm flex flex-col gap-4">
@@ -78,16 +83,35 @@ export const ActiveOfferCard = ({ offer, showOutlet, busy, onTogglePause, onEndN
         )}
       </div>
 
+      {needsMenuChange && (
+        <div className="flex items-start gap-2 rounded-xl border border-amber-200 dark:border-amber-500/20 bg-amber-50 dark:bg-amber-500/10 px-3 py-2.5 text-xs font-medium text-amber-800 dark:text-amber-300">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>{t(`${k}dishDeleted`)}</span>
+        </div>
+      )}
+
       <div className="flex gap-3 pt-2 mt-auto border-t border-slate-50 dark:border-slate-800">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => onTogglePause(offer)}
-          className="flex-1 h-11 mt-3 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-bold text-[#1a2b4b] dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 flex items-center justify-center gap-2 transition-colors"
-        >
-          {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
-          {t(paused ? `${k}actions.resume` : `${k}actions.pause`)}
-        </button>
+        {needsMenuChange ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onChangeDishes(offer)}
+            className="flex-1 h-11 mt-3 rounded-xl bg-secondary-orange hover:bg-orange-500 text-sm font-bold text-white disabled:opacity-50 flex items-center justify-center gap-2 transition-colors"
+          >
+            <UtensilsCrossed className="w-4 h-4" />
+            {t(`${k}actions.changeDishes`)}
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onTogglePause(offer)}
+            className="flex-1 h-11 mt-3 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-bold text-[#1a2b4b] dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 flex items-center justify-center gap-2 transition-colors"
+          >
+            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+            {t(paused ? `${k}actions.resume` : `${k}actions.pause`)}
+          </button>
+        )}
         {canEndNow(offer) && (
           <button
             type="button"

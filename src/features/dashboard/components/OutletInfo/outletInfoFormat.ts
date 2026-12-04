@@ -24,6 +24,7 @@ export const isAwaitingApproval = (status: string) =>
 /**
  * Outlet addresses are stored pipe-joined ("line1|line2|landmark|city|state|pincode"); older ones
  * are plain text. Either way: non-empty parts joined with commas.
+ * 2026-12-04: also used for customer delivery addresses on order cards (api/orderMapper.ts).
  */
 export const formatAddress = (address?: string | null) =>
     (address ?? '').split('|').map((part) => part.trim()).filter(Boolean).join(', ');

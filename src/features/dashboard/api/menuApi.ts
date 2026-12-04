@@ -1,4 +1,5 @@
 import type { Category, MenuItem } from '@/types/menuTypes';
+import { useDeactivatedOffersStore, type DeactivatedOffer } from '../store/useDeactivatedOffersStore';
 import { delay, MOCK_MENU_SCORE } from './data/mockData';
 import { spiceLevelFromApi } from '../components/MenuEditor/spiceLevel';
 
@@ -485,7 +486,9 @@ export const patchCategory = async (categoryId: number, data: { name?: string; d
  */
 export const deleteCategory = async (categoryId: number): Promise<{ success: boolean }> => {
     try {
-        await api.delete(`/api/v1/menu/categories/?id=${categoryId}`);
+        // 2026-12-04: the response lists offers switched off because they used this category or its dishes.
+        const { data } = await api.delete<{ deactivatedOffers?: DeactivatedOffer[] }>(`/api/v1/menu/categories/?id=${categoryId}`);
+        useDeactivatedOffersStore.getState().show(data?.deactivatedOffers);
         return { success: true };
     } catch (error) {
         console.error(`API Call: Error deleting category ${categoryId}:`, error);
@@ -499,7 +502,9 @@ export const deleteCategory = async (categoryId: number): Promise<{ success: boo
  */
 export const deleteMenuItem = async (itemId: number): Promise<{ success: boolean }> => {
     try {
-        await api.delete(`/api/v1/menu/items?itemId=${itemId}`);
+        // 2026-12-04: the response lists offers switched off because they used this dish (or its variants).
+        const { data } = await api.delete<{ deactivatedOffers?: DeactivatedOffer[] }>(`/api/v1/menu/items?itemId=${itemId}`);
+        useDeactivatedOffersStore.getState().show(data?.deactivatedOffers);
         return { success: true };
     } catch (error) {
         console.error(`API Call: Error deleting menu item ${itemId}:`, error);

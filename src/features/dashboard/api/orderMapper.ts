@@ -1,4 +1,5 @@
 import type { Order, OrderItem, OrderStatus } from '@/types/dashboardTypes';
+import { formatAddress } from '../components/OutletInfo/outletInfoFormat';
 
 /**
  * 2026-11-16: backend restaurant order (RestroOrderDTO, docs/integration-docs/restro-orders.md in
@@ -140,7 +141,9 @@ export const toOrder = (dto: RestroOrderDto): Order => ({
     acceptBy: parseIst(dto.acceptBy),
     estimatedReadyAt: parseIst(dto.estimatedReadyAt),
     paymentMethod: dto.paymentMode === 1 ? 'CASH_ON_DELIVERY' : 'PAID',
-    deliveryAddress: dto.deliveryAddress ?? '',
+    // 2026-12-04 (user request): the backend stores addresses pipe-joined ("line1|line2|landmark|city|state|
+    // pincode"); show them comma-separated, empty parts dropped - same helper as outlet addresses.
+    deliveryAddress: formatAddress(dto.deliveryAddress),
     distanceFromRestroToCustomer: dto.distanceKm ?? 0,
     restaurantInstructions: dto.instructions ?? undefined,
     // Cards count the prep timer from acceptance, so they need the total including extensions.
