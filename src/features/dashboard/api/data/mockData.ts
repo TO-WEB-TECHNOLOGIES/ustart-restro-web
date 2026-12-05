@@ -1,27 +1,8 @@
-import type { StatMetric, Order } from '../../../../types/dashboardTypes';
+import type { Order } from '../../../../types/dashboardTypes';
 
 export const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export const MOCK_STATS: Record<string, StatMetric[]> = {
-    'addr_123': [
-        { id: 'revenue', label: "Today's Revenue", value: '₹45,2500.00', highlight: true },
-        { id: 'orders', label: 'Daily Orders', value: '145' },
-        { id: 'ticket', label: 'Avg Ticket Size', value: '₹312.00' },
-        { id: 'rating', label: 'Customer Rating', value: '4.8' }
-    ],
-    'addr_456': [
-        { id: 'revenue', label: "Today's Revenue", value: '₹28,400.00', highlight: true },
-        { id: 'orders', label: 'Daily Orders', value: '210' },
-        { id: 'ticket', label: 'Avg Ticket Size', value: '₹135.00' },
-        { id: 'rating', label: 'Customer Rating', value: '4.5' }
-    ],
-    'addr_789': [
-        { id: 'revenue', label: "Today's Revenue", value: '₹12,100.00', highlight: true },
-        { id: 'orders', label: 'Daily Orders', value: '85' },
-        { id: 'ticket', label: 'Avg Ticket Size', value: '₹142.00' },
-        { id: 'rating', label: 'Customer Rating', value: '4.2' }
-    ]
-};
+// 2026-12-05: MOCK_STATS removed - the dashboard stat cards read GET /api/v1/restro/orders/stats.
 
 // 2026-11-02: offer mocks removed (MOV/% grids moved to outlets/growth/offerConfig.ts; deals and
 // Quick Setup tiers come from the backend now).

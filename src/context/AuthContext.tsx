@@ -16,7 +16,7 @@ import { resetBackgroundAlerts } from '@/features/notifications/store/background
 import { useNotificationInbox } from '@/features/notifications/store/useNotificationInbox';
 import { clearInboxPushes } from '@/lib/pushInbox';
 import { unregisterPushToken } from '@/lib/firebaseMessaging';
-import { ORDER_HISTORY_KEY } from '@/features/dashboard/api/ordersApi';
+import { DASHBOARD_STATS_KEY, ORDER_HISTORY_KEY } from '@/features/dashboard/api/ordersApi';
 
 interface User {
     id: string;
@@ -251,6 +251,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         queryClient.removeQueries({ queryKey: [ADDON_LIBRARY_KEY] });
         // 2026-12-01: order history pages hold customer names.
         queryClient.removeQueries({ queryKey: [ORDER_HISTORY_KEY] });
+        // 2026-12-05: the dashboard's revenue / orders / rating cards are one brand's figures too.
+        queryClient.removeQueries({ queryKey: [DASHBOARD_STATS_KEY] });
         // 2026-11-02: growth screens' templates/bundles (one brand's view) must not leak to the next login.
         queryClient.removeQueries({ queryKey: [RESTAURANT_OFFERS_KEY] });
         // 2026-11-12: outlet status / holidays / hours are one brand's data too.

@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import type { StatMetric } from '../api/mockDashboard';
 import { type Address, type RestaurantDetails, type RestaurantStatus } from '@/types/storeTypes';
 
 
@@ -11,14 +10,8 @@ interface RestaurantState {
     selectedAddressId: string | null;
 
     // Dashboard Data
+    // 2026-12-05: stats + loading flags removed - the stat cards use TanStack Query (useStats) now.
     statuses: Record<string, RestaurantStatus>;
-    stats: Record<string, StatMetric[]>;
-
-    // Granular Loading States
-    loading: {
-        status: Record<string, boolean>;
-        stats: Record<string, boolean>;
-    };
 
     // Actions
     setRestaurantName: (name: string) => void;
@@ -28,8 +21,6 @@ interface RestaurantState {
     addAddress: (address: Address) => void;
     removeAddress: (id: string) => void;
     setSelectedAddressId: (id: string) => void;
-    setStats: (addressId: string, stats: StatMetric[]) => void;
-    setLoading: (type: 'status' | 'stats', id: string, isLoading: boolean) => void;
     reset: () => void;
 }
 
@@ -39,11 +30,6 @@ const initialState = {
     statuses: {},
     addresses: [],
     selectedAddressId: null,
-    stats: {},
-    loading: {
-        status: {},
-        stats: {},
-    },
 };
 
 // 2026-11-12: drop the copy older builds kept in localStorage (it moved to sessionStorage above).
@@ -70,15 +56,6 @@ export const useRestaurantStore = create<RestaurantState>()(
                 addresses: state.addresses.filter((addr) => addr.id !== id)
             })),
             setSelectedAddressId: (id) => set({ selectedAddressId: id }),
-            setStats: (addressId, stats) => set((state) => ({
-                stats: { ...state.stats, [addressId]: stats }
-            })),
-            setLoading: (type, id, isLoading) => set((state) => ({
-                loading: {
-                    ...state.loading,
-                    [type]: { ...state.loading[type], [id]: isLoading }
-                }
-            })),
             reset: () => set(initialState),
         }),
         {

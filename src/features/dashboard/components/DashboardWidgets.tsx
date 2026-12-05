@@ -1,9 +1,15 @@
 import { Megaphone, HelpCircle, FileText, MessageCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 
+/**
+ * 2026-12-05 (user request): was "Boost your visibility / Create Ad Campaign" with a button that did nothing.
+ * Now promotes offers ("Improve your orders") and the button opens Create Offers (/dashboard/growth).
+ */
 export const BoostWidget = () => {
     const { t } = useTranslation();
+    const navigate = useNavigate();
 
     return (
         <div className="bg-slate-900 dark:bg-gradient-to-br dark:from-slate-900 dark:via-slate-900 dark:to-slate-950 rounded-2xl p-6 text-white relative overflow-hidden transition-colors border border-transparent dark:border-slate-800/50">
@@ -20,7 +26,7 @@ export const BoostWidget = () => {
                     {t('dashboard.widgets.boost.description')}
                 </p>
 
-                <Button className="w-full bg-white dark:bg-slate-100 text-slate-900 hover:bg-slate-100 dark:hover:bg-white font-bold transition-all">
+                <Button onClick={() => navigate('/dashboard/growth')} className="w-full bg-white dark:bg-slate-100 text-slate-900 hover:bg-slate-100 dark:hover:bg-white font-bold transition-all">
                     {t('dashboard.widgets.boost.button')}
                 </Button>
             </div>

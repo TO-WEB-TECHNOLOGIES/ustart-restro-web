@@ -49,6 +49,22 @@ export interface OrderHistorySummary {
     completedOrderValue: number;
 }
 
+/**
+ * 2026-12-05 (user request): the dashboard home's stat cards, GET /api/v1/restro/orders/stats. Today (IST):
+ * completed orders, their value and average (null with no orders); rating of the outlet or, for all outlets,
+ * the average of each rated outlet's rating (each outlet counts the same) - count and average null when there are no ratings yet.
+ */
+export interface DashboardStats {
+    day: string;
+    orders: number;
+    revenue: number;
+    averageOrderValue: number | null;
+    rating: { count: number | null; average: number | null };
+}
+
+/** Query key of the stat cards; removed on logout (one brand's figures). */
+export const DASHBOARD_STATS_KEY = 'restroDashboardStats';
+
 export interface OrderHistoryRow {
     order: Order;
     outcome: Exclude<OrderOutcome, 'ALL'>;
@@ -82,6 +98,12 @@ export const ordersApi = {
         toOrder((await api.post(`${BASE}/${orderId}/ready`)).data),
     cancel: async (orderId: string, reason: string): Promise<Order> =>
         toOrder((await api.post(`${BASE}/${orderId}/cancel`, { reason })).data),
+    /** 2026-12-05: stat cards; restroId undefined = all the brand's outlets. */
+    stats: async (restroId: string | undefined): Promise<DashboardStats> => {
+        const { data } = await api.get<DashboardStats>(`${BASE}/stats`, { params: { restroId } });
+        return data;
+    },
+
     history: async ({ q, ...params }: OrderHistoryQuery)
         : Promise<{ rows: OrderHistoryRow[]; totalItems: number; hasMore: boolean; summary: OrderHistorySummary }> => {
         const { data } = await api.get(`${BASE}/history`, { params: { ...params, q: q?.trim() || undefined } });

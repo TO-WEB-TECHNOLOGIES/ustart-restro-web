@@ -1744,13 +1744,16 @@
     "closedCount": "{{count}} Closed",
     "stats": {
       "revenue": "Today's Revenue",
-      "totalRevenue": "Total Revenue",
-      "orders": "Daily Orders",
-      "totalOrders": "Total Orders",
-      "ticket": "Avg Ticket Size",
+      "totalRevenue": "Today's Revenue (All Outlets)",
+      "orders": "Today's Orders",
+      "totalOrders": "Today's Orders (All Outlets)",
+      "ticket": "Avg Order Value",
       "rating": "Customer Rating",
-      "avgRating": "Avg Rating",
-      "basedOnReviews": "Based on recent reviews"
+      "avgRating": "Avg Rating (All Outlets)",
+      "ratingCount_one": "Based on {{count}} rating",
+      "ratingCount_other": "Based on {{count}} ratings",
+      "noRatings": "No ratings yet",
+      "loadFailed": "Couldn't load today's figures. Retrying shortly."
     },
     "recentOrders": {
       "title": "Today's Orders",
@@ -1969,9 +1972,9 @@
     },
     "widgets": {
       "boost": {
-        "title": "Boost your visibility",
-        "description": "Get 20% more orders by promoting your top dishes this weekend.",
-        "button": "Create Ad Campaign"
+        "title": "Improve your orders",
+        "description": "Run offers to attract new customers and bring regulars back. Outlets with active offers can grow their sales by up to 20%.",
+        "button": "Create Offers"
       },
       "help": {
         "title": "Need Help?",

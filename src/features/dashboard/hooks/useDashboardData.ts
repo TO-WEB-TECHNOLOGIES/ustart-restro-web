@@ -1,53 +1,36 @@
 import { useState, useEffect } from 'react';
-import { useShallow } from 'zustand/react/shallow';
+import { useQuery } from '@tanstack/react-query';
+import { useAuth } from '@/context/AuthContext';
 import {
     mockDashboardService,
-    type StatMetric,
     type Order,
     type OutletStatus
 } from '../api/mockDashboard';
 import { useRestaurantStore } from '../store/useRestaurantStore';
+import { DASHBOARD_STATS_KEY, ordersApi } from '../api/ordersApi';
+import { useSelectedOutlet } from './useOrdersData';
 
-export type { StatMetric, Order, OutletStatus };
-
-const EMPTY_ARRAY: any[] = [];
+export type { Order, OutletStatus };
 
 // 2026-11-12: useOutletStatus (mock open/closed) removed; the header and home card read the real
 // status through hooks/useOutletStatus.ts.
 
+/**
+ * 2026-12-05 (user request): the home page's stat cards from GET /api/v1/restro/orders/stats (today's completed
+ * orders, their value and average, and the rating) for the outlet chosen in the header, or all outlets. Was a
+ * mock service with made-up figures. Refreshed every minute while the page is open, since today's figures move as
+ * orders complete. Brand-scoped: an account still under review has no brand and would get 403, so it waits.
+ */
 export const useStats = () => {
-    const selectedAddressId = useRestaurantStore(state => state.selectedAddressId);
-    const stats = useRestaurantStore(
-        useShallow(state =>
-            selectedAddressId ? state.stats[selectedAddressId] || EMPTY_ARRAY : EMPTY_ARRAY
-        )
-    );
-    const setStats = useRestaurantStore(state => state.setStats);
-    const setLoading = useRestaurantStore(state => state.setLoading);
-    const isLoading = useRestaurantStore(
-        useShallow(state => selectedAddressId ? state.loading.stats[selectedAddressId] : false)
-    );
-
-    useEffect(() => {
-        if (!selectedAddressId) return;
-
-        const fetchStats = async () => {
-            setLoading('stats', selectedAddressId, true);
-            try {
-                const data = await mockDashboardService.getStats(selectedAddressId);
-                if (JSON.stringify(data) !== JSON.stringify(stats)) {
-                    setStats(selectedAddressId, data);
-                }
-            } catch (err) {
-                console.error("Failed to fetch stats", err);
-            } finally {
-                setLoading('stats', selectedAddressId, false);
-            }
-        };
-        fetchStats();
-    }, [selectedAddressId]);
-
-    return { stats: stats as StatMetric[], isLoading };
+    const { user } = useAuth();
+    const { scope, restroId } = useSelectedOutlet();
+    const query = useQuery({
+        queryKey: [DASHBOARD_STATS_KEY, scope],
+        queryFn: () => ordersApi.stats(restroId),
+        enabled: Boolean(user?.brandId),
+        refetchInterval: 60_000,
+    });
+    return { stats: query.data, isLoading: query.isLoading, isError: query.isError };
 };
 
 

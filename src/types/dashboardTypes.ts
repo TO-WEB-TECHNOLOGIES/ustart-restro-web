@@ -1,11 +1,4 @@
-export interface StatMetric {
-    id: string;
-    label: string;
-    value: string;
-    icon?: string;
-    highlight?: boolean;
-}
-
+// 2026-12-05: StatMetric removed with the mock stats (cards use ordersApi DashboardStats).
 export interface OrderItem {
     name: string;
     quantity: number;

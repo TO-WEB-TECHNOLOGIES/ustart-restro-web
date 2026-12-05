@@ -1036,3 +1036,19 @@ MenuEditor (outlet — handles edit/stock/taxes/charges/new/review paths)
 - My Offers: a paused offer with `needsMenuChange` shows an amber note and "Change dishes" instead of Resume;
   it selects the offer's outlet and opens the BOGO page (the only offers that name dishes). The BOGO page no
   longer ticks deleted dishes, so saving it drops them; then Resume works.
+
+## 2026-12-05 — Dashboard stat cards use real data (user request)
+- The home page's 4 stat cards were made-up numbers (`dashboardApi.getStats` + `MOCK_STATS`). Now
+  `useStats` (hooks/useDashboardData.ts) is a TanStack query on `ordersApi.stats` → backend
+  `GET /api/v1/restro/orders/stats?restroId=`, refetched every 60 s, key `DASHBOARD_STATS_KEY` (removed on logout).
+- Definitions (backend): today (IST) **completed** orders only; revenue = their restaurant order value (same as
+  Order History's "completed value", not payout); average = revenue / orders. Rating: one outlet = its own;
+  All Locations = mean of each rated outlet's average, every outlet weighs the same (user decision 2026-12-05;
+  unrated outlets left out); the count shown is total ratings.
+- Nothing records ratings yet (order-rating flow not built), so the rating card shows "—" / "No ratings yet".
+- Removed with it: `api/dashboardApi.ts`, `MOCK_STATS`, `StatMetric`, and the restaurant store's `stats` /
+  `loading` / `setStats` / `setLoading` (only the mock used them). `mockDashboardService` now only wraps the
+  real `restaurantApi` (name is historical).
+- Still static on the home page (not data, flagged to user): BoostWidget button has no action; HelpWidget links are `#`.
+- 2026-12-05 (user request): home page BoostWidget is now "Improve your orders" (offers, "up to 20%" sales
+  wording given by the user) and its button "Create Offers" opens /dashboard/growth (it had no action before).
