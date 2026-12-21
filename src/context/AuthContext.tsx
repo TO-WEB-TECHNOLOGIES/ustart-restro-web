@@ -9,6 +9,7 @@ import { queryClient } from '@/api/queryClient';
 import { ADDON_LIBRARY_KEY } from '@/features/dashboard/hooks/useAddonLibrary';
 import { RESTAURANT_OFFERS_KEY } from '@/features/dashboard/hooks/useRestaurantOffers';
 import { OUTLET_STATUS_KEY } from '@/features/dashboard/hooks/useOutletStatus';
+import { POS_MENU_KEY } from '@/features/dashboard/api/posMenuApi';
 import { OUTLET_INFO_KEY } from '@/features/dashboard/hooks/useOutletInfo';
 import { useMenuStore } from '@/features/dashboard/store/useMenuStore';
 import { useNotificationStore } from '@/features/notifications/store/useNotificationStore';
@@ -257,8 +258,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         queryClient.removeQueries({ queryKey: [RESTAURANT_OFFERS_KEY] });
         // 2026-11-12: outlet status / holidays / hours are one brand's data too.
         queryClient.removeQueries({ queryKey: [OUTLET_STATUS_KEY] });
+        // 2026-12-12: POS menu sync status (usePosMenu) - another account's brand must not look POS-managed.
+        queryClient.removeQueries({ queryKey: [POS_MENU_KEY] });
         // 2026-11-12: Outlet Info (details, contacts, masked bank accounts, commission plan) too.
         queryClient.removeQueries({ queryKey: [OUTLET_INFO_KEY] });
+        // 2026-12-18 (review RW-17): the add-outlet form's "Same as brand" preview (the brand's onboarding data,
+        // incl. its PAN) - the next account on this browser must not see it. The POS onboarding state
+        // (posOnboarding) and merchant ID saves live under OUTLET_INFO_KEY above, so they need nothing new.
+        queryClient.removeQueries({ queryKey: ['brandOnboardingData'] });
 
         Object.keys(sessionStorage).forEach((key) => {
             if (key.startsWith('draft_settings_')) {

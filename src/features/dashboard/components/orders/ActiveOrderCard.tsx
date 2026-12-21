@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { Order } from '../../api/mockDashboard';
 import { RejectOrderModal } from './RejectOrderModal';
 import { OrderItemExtras } from './OrderItemExtras';
+import { PosPushBadge } from './PosPushBadge';
 import { useRestaurantStore } from '../../store/useRestaurantStore';
 import { ALL_LOCATIONS_ID } from '@/types/storeTypes';
 import { Button } from '@/components/ui/button';
@@ -124,6 +125,7 @@ export const ActiveOrderCard = ({ order, onAccept, onReject }: ActiveOrderCardPr
                                 {t('dashboard.orders.card.new')}
                             </span>
                         )}
+                        <PosPushBadge status={order.posPush} />
                     </div>
                     <div className={`flex items-center gap-1.5 ${isUrgent ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'} text-[11px] font-bold`}>
                         <Clock className={`w-3.5 h-3.5 stroke-[2px] ${isUrgent ? 'animate-pulse' : ''}`} />

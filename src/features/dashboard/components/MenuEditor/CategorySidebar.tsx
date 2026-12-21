@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import { useMenuCanEdit } from "../../hooks/usePosMenu";
 import { addonLibraryPaths } from "../AddonLibrary/paths";
 import {
   Plus,
@@ -38,6 +39,9 @@ export const CategorySidebar = ({
   hideScore = false,
 }: CategorySidebarProps) => {
   const { t } = useTranslation();
+  // 2026-12-05: outlet managers can't add, edit or delete categories (availability only) - those controls are hidden.
+  // 2026-12-12 (M56): nobody edits a POS-managed menu (useMenuCanEdit); outlet managers never did.
+  const { canEdit, posManaged } = useMenuCanEdit();
   const navigate = useNavigate();
   const { categories, selectedCategoryId, setSelectedCategoryId } = useMenu();
   const { score, status } = useMenuData();
@@ -267,6 +271,7 @@ export const CategorySidebar = ({
           {/* Hover actions for category management */}
           <div className="flex items-center gap-1">
             {/* 3-dot Menu Button */}
+            {canEdit && (
             <div className="relative" ref={isMenuOpen ? menuRef : null}>
               <button
                 className={`p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded transition-opacity ${isMenuOpen ? "opacity-100 bg-slate-200 dark:bg-slate-700" : "opacity-0 group-hover:opacity-100"}`}
@@ -313,6 +318,7 @@ export const CategorySidebar = ({
                 </div>
               )}
             </div>
+            )}
 
             {canHaveSubCategories && (
               <button
@@ -342,6 +348,7 @@ export const CategorySidebar = ({
             <div className="bg-slate-50/50 dark:bg-slate-800/30 py-1">
               {cat.subCategories?.map((sub) => renderCategory(sub, depth + 1))}
               {/* Add Subcategory button in the same column/indentation as subcategories */}
+              {canEdit && (
               <div
                 style={{ paddingLeft: `${(depth + 1) * 1 + 1}rem` }}
                 className="py-1 px-4 flex items-center"
@@ -354,6 +361,7 @@ export const CategorySidebar = ({
                   {t("dashboard.menuEditor.categoryMenu.addSubcategory", "Add Subcategory")}
                 </button>
               </div>
+              )}
             </div>
           </div>
         )}
@@ -420,6 +428,7 @@ export const CategorySidebar = ({
         <h3 className="text-sm font-black text-slate-900 dark:text-white truncate">
           {t("dashboard.menuEditor.categories")} ({categories.length})
         </h3>
+        {canEdit && (
         <button
           onClick={() => {
             setActiveCategory(null);
@@ -433,6 +442,7 @@ export const CategorySidebar = ({
           <Plus className="w-4 h-4" />
           {t("dashboard.menuEditor.addCategory")}
         </button>
+        )}
       </div>
 
       {/* Category Search Box */}
@@ -462,7 +472,9 @@ export const CategorySidebar = ({
         )}
       </div>
 
-      {/* Footer action to navigate to Add-ons section */}
+      {/* Footer action to navigate to Add-ons section.
+          2026-12-12 (M56): hidden for a POS-managed menu - its add-ons come from the POS too. */}
+      {!posManaged && (
       <div className="p-4 border-t border-slate-100 dark:border-slate-800">
         <button
           // 2026-10-27: this sidebar is also onboarding's upload-menu step, where /dashboard/...
@@ -474,6 +486,7 @@ export const CategorySidebar = ({
           <ArrowRight className="w-5 h-5 transition-transform group-hover:translate-x-1" />
         </button>
       </div>
+      )}
 
       <AddCategoryModal
         isOpen={isAddModalOpen}

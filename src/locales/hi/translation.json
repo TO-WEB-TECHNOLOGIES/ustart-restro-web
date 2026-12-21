@@ -260,6 +260,7 @@
         "posOptionDashboardSubtext": "USTART ऐप से सीधे ऑर्डर प्रबंधित करें - किसी अतिरिक्त हार्डवेयर की आवश्यकता नहीं।",
         "posOptionPosLabel": "POS सेवा",
         "posOptionPosSubtext": "ऑर्डर को अपने मौजूदा पॉइंट-ऑफ-सेल सिस्टम में भेजें।",
+        "posMerchantIdRequired": "{{label}} आवश्यक है",
         "addressLabels": {
           "line1": "दुकान संख्या/ मंजिल/ भवन",
           "line2": "पता दूसरी लाइन",
@@ -394,6 +395,17 @@
         "saveSuccess": "ऑनबोर्डिंग सफलतापूर्वक पूरी हुई!",
         "saveError": "ऑनबोर्डिंग पूरी करने में विफल",
         "moveToMenu": "मेनू पर जाएँ",
+        "activateBrand": "ब्रांड सक्रिय करें",
+        "posActivation": {
+          "title": "हम आपका रेस्टोरेंट सेट कर रहे हैं",
+          "steps": {
+            "contactUstart": "UStart से संपर्क करें।",
+            "replyEmail": "आपको मिलने वाले अनुमोदन ईमेल का जवाब दें।",
+            "allowDays": "3 कार्य दिवस तक का समय दें।"
+          },
+          "wait": "तैयार होते ही हम इसे सक्रिय कर देंगे।",
+          "ok": "ठीक है"
+        },
         "loadingRestaurants": "आपके रेस्टोरेंट लोड हो रहे हैं...",
         "error": {
           "noRestaurants": "आगे बढ़ने के लिए कृपया कम से कम एक रेस्टोरेंट जोड़ें",
@@ -1402,6 +1414,23 @@
         "confirmText": "USTART की मंज़ूरी तक सभी {{count}} आउटलेट ऑफ़लाइन रहेंगे और ऑर्डर नहीं लेंगे।",
         "confirm": "सेव करें और भेजें",
         "keepEditing": "बदलाव जारी रखें",
+        "pos": {
+          "field": "POS",
+          "noPos": "कोई POS नहीं",
+          "change": "POS बदलें",
+          "title": "POS बदलें",
+          "usesPos": "POS का उपयोग",
+          "yes": "हाँ",
+          "no": "नहीं",
+          "provider": "POS प्रदाता",
+          "providerRequired": "POS प्रदाता चुनें",
+          "cancel": "रद्द करें",
+          "save": "सहेजें",
+          "saved": "POS सहेजा गया",
+          "failed": "POS सहेजा नहीं जा सका",
+          "loadFailed": "POS विवरण लोड नहीं हो सके",
+          "linkAfterApproval": "स्वीकृति के बाद UStart हर आउटलेट को POS से जोड़ देगा।"
+        },
         "fields": {
           "brandName": "ब्रांड का नाम",
           "companyName": "कंपनी का नाम",
@@ -1490,7 +1519,8 @@
         "deliveryUstart": "USTART राइडर",
         "deliveryOwn": "अपनी डिलीवरी",
         "pos": "POS",
-        "noPos": "POS नहीं"
+        "noPos": "POS नहीं",
+        "posMerchantId": "POS मर्चेंट ID"
       },
       "commission": {
         "plan": "प्लान",
@@ -1865,6 +1895,8 @@
         "newCustomer": "नया ग्राहक",
         "mobile": "मोबाइल",
         "new": "नया",
+        "posSent": "POS को भेजा गया",
+        "posFailed": "POS विफल",
         "justNow": "अभी-अभी",
         "minsAgo": "{{count}} मिनट पहले",
         "instructions": "रेस्टोरेंट निर्देश",
@@ -2006,6 +2038,18 @@
       "status": "तैयार हो रहा है... 80%"
     },
     "menuEditor": {
+      "pos": {
+        "synced": "{{time}} पर सिंक हुआ",
+        "notSynced": "अभी सिंक नहीं हुआ",
+        "hiddenUntilSync": "मेन्यू सिंक होने तक यह आउटलेट ग्राहकों को नहीं दिखेगा।",
+        "syncing": "सिंक हो रहा है…",
+        "failed": "सिंक विफल रहा",
+        "sync": "सिंक करें",
+        "syncTitle": "मेनू सिंक करें",
+        "syncHint": "अपने POS पोर्टल में मेनू सिंक बटन दबाएँ।",
+        "reloadStatus": "स्थिति फिर से लोड करें",
+        "selectOutlet": "मेनू देखने के लिए एक आउटलेट चुनें"
+      },
       "customizations": {
         "addOns": {
           "title": "ऐड-ऑन",

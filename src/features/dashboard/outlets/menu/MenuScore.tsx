@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useAuth } from '@/context/AuthContext';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import {
@@ -24,6 +25,8 @@ import ComingSoonModal from "../../components/orders/ComingSoonModal";
 export const MenuScore = () => {
     const navigate = useNavigate();
     const { t } = useTranslation();
+    // 2026-12-05: outlet managers only update stock, so the Menu Editor card is hidden for them.
+    const { user } = useAuth();
     const { language } = useLanguage();
     const { score, thresholdScore, status, lastUpdated, isLoading } = useMenuData();
     const [showComingSoon, setShowComingSoon] = useState(false);
@@ -137,6 +140,7 @@ export const MenuScore = () => {
                 {/* 2. Sidebar / Action Column (Third on mobile, Right on desktop) */}
                 <div className="lg:col-span-1 order-3 lg:order-2 space-y-4 w-full">
                     {/* Menu Editor Card */}
+                    {!user?.restroId && (
                     <motion.div
                         variants={itemVariants}
                         onClick={() => navigate('edit')}
@@ -163,6 +167,7 @@ export const MenuScore = () => {
                             <UtensilsCrossed className="w-12 h-12 text-[#f97316] opacity-90" />
                         </div>
                     </motion.div>
+                    )}
 
                     {/* Update Stock Card */}
                     <motion.div

@@ -1052,3 +1052,234 @@ MenuEditor (outlet — handles edit/stock/taxes/charges/new/review paths)
 - Still static on the home page (not data, flagged to user): BoostWidget button has no action; HelpWidget links are `#`.
 - 2026-12-05 (user request): home page BoostWidget is now "Improve your orders" (offers, "up to 20%" sales
   wording given by the user) and its button "Create Offers" opens /dashboard/growth (it had no action before).
+
+## 2026-12-05 — Outlet manager login (user request)
+- An outlet manager = restro token with `restroId` (added by a brand user in Outlet Info → People, outlet scope).
+  User decision: same screens, no extra notes - only buttons hidden; the backend refuses the same actions (403).
+- Can: orders, order history, dashboard stats, outlet status / holidays / hours, offers for their outlet,
+  menu Stock tab (availability only - price stays brand-only, user decision). Outlet Info is view only.
+- Frontend gating (`!user?.restroId`): AddressSelector pins the header to their outlet and hides "All Locations";
+  MenuEditor redirects every tab except /stock to stock, MenuTabs shows only Stock and no submit/review,
+  MenuItemList hides Add item, CategorySidebar hides category add/edit/delete, MenuItemCard food-type toggle off,
+  MenuScore hides the Menu Editor card; OutletDetailView hides Edit, EditOutletPage redirects, PeopleSection
+  hides Add, BankSection gets canEdit=false (edit / add / make-primary hidden).
+- Backend side: ustart-backend docs/integration-docs/authentication.md "Outlet manager" table.
+
+### 2026-12-05 — Category names unique per parent; category save errors now surface
+- Backend (V32): top-level category names unique per brand, subcategory names unique per parent;
+  the same name under different parents is allowed; case/space-insensitive; deleted ones don't count.
+  A clash returns 409 with a readable `message`.
+- Found while wiring that: `useMenuStore.addCategory/updateCategory` swallowed errors, so
+  `AddCategoryModal` closed as if the save had worked. Both now rethrow; the modal shows the server's
+  message under the name field (fallback `dashboard.menuEditor.submitFailed`) and stays open.
+
+### 2026-12-05 — Add-item page hides the menu tab bar
+- `MenuEditor` no longer renders `MenuTabs` (Menu Editor / Inventory / … tabs and Submit Changes) on
+  `/menu/new` (user request); the add-item page keeps its own actions.
+
+## 2026-12-12 — Outlet POS store id (e.g. Petpooja Restaurant ID) (user request)
+- Backend (V34): each outlet can store its id at the brand's POS. `GET /api/v1/pos-providers` entries
+  now carry `requiresOutletRef` + `outletRefLabel`; `GET /api/v1/brands` and the outlet detail carry the
+  brand's `posProviderId`; the outlet detail and onboarding read-back carry `posStoreRef`.
+- One field everywhere: `features/onboarding/components/common/PosStoreRefField.tsx` (shadcn `Label` +
+  `Input` + `RequiredMark` + error; label = provider's `outletRefLabel`; no hint text, user request).
+  Helpers in `features/onboarding/utils/posStoreRef.ts`. Never checks a provider by name.
+- Where it shows: onboarding `RestaurantInfo` (single-outlet only, inside the POS card, from the selected
+  provider), `AddRestaurantForm` (create: brand's provider via `useBrandDetail`; edit: outlet detail's
+  `posProviderId`), `EditRestaurantModal` (outside the setup lock - the backend allows it in setup), and
+  read-only in `OutletDetailView` when set.
+- Zod: both schemas got `posStoreRef` + a UI-only `posStoreRefRequired` flag the form sets from provider
+  data (a static schema can't see fetched data); messages are i18n keys rendered with the label.
+  Required on create; on edit only once an id is saved (or, in onboarding, the provider changed) -
+  outlets from before store ids existed aren't blocked. Edits send the id only when changed.
+- A 409 "already linked" is put on the field (`isPosStoreRefConflict`: 409 whose message names the
+  label - 409 is also used for bank/manager clashes). Onboarding has no field-level mapping: its submit
+  is on the documents step, so the backend message shows as the usual toast there.
+- The provider label is backend data, so it stays English in the Hindi UI.
+
+## 2026-12-12 — Change POS from Brand Details (user request)
+- Backend: `GET`/`PUT /api/v1/brands/pos` (brand-level only; contract ustart-backend
+  `docs/integration-docs/brand-pos.md`) saves the brand's provider and EVERY outlet's id in one request.
+  `GET /api/v1/brands` now also returns `usesPos` / `posProvider`.
+- UI: `BrandDetailsSection` shows a "POS" field; brand-level logins get "Change POS", which opens
+  `components/OutletInfo/BrandPosDialog.tsx` (shadcn Dialog; Yes/No as the Tabs segmented control used
+  elsewhere; provider via `features/onboarding/components/common/PosProviderSelect.tsx`; one
+  `PosStoreRefField` per outlet, labelled with `outletRefLabel`, when the provider `requiresOutletRef`).
+  Outlet-level users only see the value. User rule: fields, labels, required marks and errors only - no
+  hints/notes/confirmation text. Hooks `useBrandPos` / `useSaveBrandPos` (under `OUTLET_INFO_KEY`, so
+  logout clears them; a save refreshes all Outlet Info queries and statuses).
+- `PosProviderSelect` = onboarding's CreatableSelect moved out of `RestaurantInfo.tsx` unchanged (plus
+  `dark:` classes). Inside a Radix Dialog don't pass `menuPortalTarget`: the dialog blocks pointer events
+  outside its content, so a body-portalled menu can't be clicked.
+- Ids: the backend keeps an outlet's id when the brand switches away from a provider that needs ids, but
+  never returns it (`posStoreRef` only for the current id-requiring provider), so the dialog prefills only
+  what it gets. Per-outlet 400/409 come back as `{ code, restroId }` and are put on that outlet's field.
+- A partner's change sends a live brand (all outlets offline) and each changed live outlet for approval;
+  the existing pending notice covers it.
+- `AddRestaurantForm`: the per-outlet POS question is hidden when creating an outlet - the backend now
+  copies the brand's POS onto new outlets. Still shown when editing (open question: ustart-backend
+  ARCHITECTURE_REVIEW M55).
+
+## 2026-12-12 — POS-managed menus are view-only; POS brands activate without the menu step (user request)
+
+Backend: ustart-backend ARCHITECTURE_REVIEW M56 (Petpooja Phase 1). "POS-managed" = the brand's listed POS
+provider has `requiresOutletRef` (data, never the provider's name); the backend syncs each outlet's menu from
+the POS and refuses every partner menu write with 403 `MENU_MANAGED_BY_POS`.
+- `api/posMenuApi.ts` + `hooks/usePosMenu.ts`: `GET /api/v1/restro/pos/menu/status?restroId=` (no restroId =
+  brand level: only `menuManagedBy`), `POST /api/v1/restro/pos/menu/refresh?restroId=` (429 within 5 min). One
+  TanStack query per outlet (`POS_MENU_KEY`, cleared on logout in `AuthContext`); polls every 5 s only while
+  `menuSyncStatus === 'SYNCING'`. `POS_MENU_KEY` lives in the api file so `AuthContext` can import it without a
+  cycle (the hook imports `useAuth`).
+- `useMenuCanEdit()` is now the single edit gate of the menu editor: `!user.restroId && !posManaged`.
+  `CategorySidebar`, `VariantRow`, `MenuItemList` use it instead of their own `!user?.restroId`;
+  `MenuItemCard` hides edit / block / delete and the food-type cycle when POS-managed.
+- `MenuTabs`: POS-managed = one tab (the menu) and `PosMenuSyncLine` (provider · last sync · Refresh) in place of
+  review / submit. `MenuEditor` redirects every other tab to `edit`, and shows "Select an outlet…" for a brand user
+  on All Locations (a POS menu exists only per outlet). The sidebar's "Go to add-ons" is hidden.
+- Categories now load for the header's outlet (`fetchCategories(restroId)`); POS-managed brands reload the
+  category tree on an outlet switch (each outlet has its own categories). Other brands get the same list as before.
+- Onboarding `CompleteSetup`: for a POS-managed brand the final button is "Activate Brand" - it calls
+  `POST /api/v1/brands/activate` directly (no upload-menu step); the backend queues each outlet's first fetch.
+- Outlet pause (header toggle) is unchanged and still allowed. New i18n keys: `dashboard.menuEditor.pos.*`,
+  `onboarding.restaurant.complete.activateBrand` (en + hi).
+- Not built: a `MENU_MANAGED_BY_POS` interceptor (the backend message is shown by `getErrorMessage`; the UI
+  normally never offers the write), and hiding the Add-on Library route itself for POS brands (its writes 403).
+
+## 2026-12-12 — Orders of POS outlets: "Sent to POS" / "POS failed" on the order card (backend M57)
+
+Backend Phase 2: an order placed at an outlet with a live POS link (Petpooja) still reaches this dashboard
+exactly as before, and is also sent to the POS by a background worker. Decision (recorded in the backend's
+`docs/internal/pos-integration.md` "Orders"): **the dashboard stays fully usable for POS outlets** — accept /
+reject / ready / cancel all still work. Both channels drive the same order: a status the restaurant sets on the
+POS (accepted, food ready, cancelled) moves the card here through the normal order stream, and a reject/cancel
+here is sent to the POS as a cancel. Whichever acts first wins; the other is a no-op.
+- `RestroOrderDto.posPush` (`'SENT' | 'FAILED' | 'PENDING' | null`) -> `Order.posPush` (`orderMapper.ts`,
+  `types/dashboardTypes.ts`). null = not a POS order.
+- `components/orders/PosPushBadge.tsx`: only SENT ("SENT TO POS", emerald) and FAILED ("POS FAILED", red) are
+  shown, next to the order id on `ActiveOrderCard` and `ProcessingOrderCard`; PENDING and null show nothing (no
+  extra text or tips, per the request). The badge updates live: the backend pushes the order on the stream when
+  the send finishes.
+- `components/ui/badge.tsx`: first shadcn Badge in this repo (new-york source of `npx shadcn add badge`, written
+  by hand because no commands could be run in that session — re-running the add command should be a no-op diff).
+- i18n: `dashboard.orders.card.posSent` / `posFailed` (en + hi). Dark variants on both colours.
+- Not built: a retry button for partners (retry is admin-only, in the ops dashboard), and any "pending" state.
+
+### 2026-12-12 — POS review fix: Add-on Library closed for POS-managed menus
+
+- `outlets/menu/AddonLibrary.tsx` and `AddonFormPage.tsx` now redirect to the menu editor (`useAddonLibraryPaths().menu`)
+  when `usePosMenu().posManaged` - the sidebar link was already hidden, but the routes (`/dashboard/menu/addons`,
+  `/addons/new`, and the onboarding copies) were still reachable by URL and showed create/edit controls the backend
+  refuses with 403 `MENU_MANAGED_BY_POS`. The backend's brand add-on list is now empty for POS brands anyway
+  (owner rule, backend docs/integration-docs/menu-addons.md). No new texts.
+- The redirect sits after every hook call (rules of hooks); while the POS status is still loading the page renders
+  normally for a moment, then redirects.
+
+## 2026-12-13 — POS: first-sync loader, POS fields read-only on outlet screens (user decisions D1, D3)
+
+Backend: ustart-backend ARCHITECTURE_REVIEW M56 (D1) and M55 (D3, resolved).
+- **D1 - no empty POS menu.** `usePosMenu` now also returns `awaitingFirstSync` (POS-managed, outlet chosen, no
+  `lastMenuSyncAt`, status not failed) and `firstSyncFailed` (same, status FAILED / QUARANTINED / NOT_CONFIGURED /
+  DISABLED). It polls every 5 s while `SYNCING`, and also while a never-synced outlet is still `NEW`. `MenuEditor`
+  shows the tab bar + the existing menu loader (`dashboard.menuEditor.loadingMenu`) while awaiting, and only the tab
+  bar on failure (its sync line already shows "Sync failed" + Refresh). Categories/items reload whenever
+  `lastMenuSyncAt` changes, so the first menu (and every later sync) appears without a page reload. No new texts.
+  Backend side: customers don't see such an outlet (nearby) and get 409 `MENU_SYNCING` on its menu/checkout.
+- **D3 - POS is brand-level.** New `onboarding/components/common/OutletPosReadOnly.tsx` (disabled shadcn Switch +
+  read-only Input, same `posQuestion` label) replaces the editable POS question in `AddRestaurantForm` (edit mode)
+  and `EditRestaurantModal`. Neither sends `usesPos`/`posProvider` any more (the backend ignores them on outlet
+  create/edit); the outlet's POS id (`PosStoreRefField`) stays editable with its old rules. `outletSchema`'s
+  "Select a POS provider" refine was removed (the field can't be edited there). The brand's POS changes only via
+  Brand Details → Change POS (`BrandPosDialog`); onboarding's brand-level `RestaurantInfo` question is unchanged.
+  Outlet Info's detail view already showed it read-only. This closes the open question noted in the 2026-12-12
+  "Change POS" entry above.
+
+## 2026-12-18 — POS onboarding: merchant ID replaces the restID, UStart activates POS brands, Sync dialog, review fixes
+
+Why: Petpooja issues its restID only after UStart contacts it, and a partner-typed restID routes real orders and
+inbound POS events, so a wrong or squatted value misroutes money-bearing orders (review RW-1 Critical, RW-2
+security). User decisions 1-4, 8, 9 (plan "CURRENT TASK (2026-12-18)"); backend contract: ustart-backend
+docs/integration-docs onboarding.md, restaurant-create/update/detail.md, brand-activation.md "POS brands",
+brand-pos.md, pos-menu.md.
+- **Merchant ID, never the restID (RW-1/RW-2).** `utils/posStoreRef.ts` → `utils/posMerchantId.ts`,
+  `common/PosStoreRefField.tsx` → `common/PosMerchantIdField.tsx` (renamed). Every partner form (onboarding
+  RestaurantInfo, AddRestaurantForm, EditRestaurantModal) asks for `posMerchantId`, labelled with the provider's
+  new `merchantIdLabel`; `posStoreRef` is never sent (backend 400 POS_STORE_REF_NOT_ALLOWED) or shown. Onboarding:
+  required whenever shown (backend requires it). Outlet edit: required once saved. Read-only once UStart has set the
+  outlet up - known for an ACTIVE POS outlet (`posOnboarding`), otherwise learnt from a 409
+  `POS_MERCHANT_ID_LOCKED`, which puts a translated "Contact UStart" error on the field and resets it to the saved
+  value. The detail page shows it (`OutletInfo/PosMerchantIdRow.tsx`); outlet-level logins (no edit page) get a
+  pencil + shadcn Dialog using `PUT /restaurants/{id}/pos-merchant-id`. The 409 "already linked" handling is gone
+  (merchant IDs aren't unique).
+- **UStart activates POS brands (decisions 3-4, RW-8).** `POST /brands/activate` now activates nothing for a POS
+  brand. CompleteSetup's "Activate Brand" shows `common/PosActivationDialog.tsx` (contact UStart, reply to the
+  approval email, allow up to 3 working days, then "we'll activate it") on WAITING_FOR_ACTIVATION and stays put; the
+  dashboard stays locked by the token's brand status. `useBrandPosOnboarding` (GET /brands, same OUTLET_INFO_KEY
+  entry) re-reads every 60 s while waiting (visible tab only); on ACTIVE it refreshes the session and opens the
+  dashboard. The final button waits for the POS status (retry on error), and UploadMenu sends POS brands (and a
+  failed status) back to Complete Setup - the old paths to the dashboard / menu step are gone.
+- **Sync dialog (decision 8, RW-3/RW-12).** PosMenuSyncLine's Refresh → "Sync", opening
+  `MenuEditor/PosMenuSyncDialog.tsx`: one line (press the menu sync button in your POS portal), last sync, and
+  "Reload status" = refetch of GET status. `refreshPosMenu` / `useRefreshPosMenu` removed (the POST is deprecated).
+  `lastMenuSyncAt` is IST-naive: parsed with `parseIst` (orderMapper) and shown with `timeZone: Asia/Kolkata`.
+- **Sync states (RW-4/RW-5/RW-6).** `posSyncState()` maps the status once (syncing / failed / synced / notSynced;
+  null and unknown = not synced). MenuEditor's never-synced body: loader only while SYNCING, "Sync failed" for every
+  failed status, "Not synced yet" otherwise - no more endless loader before UStart maps the outlet. Polling: 5 s
+  while SYNCING, 60 s while never synced, off once synced; paused in hidden tabs (TanStack default).
+- **Fail closed (RW-7).** `usePosMenu().statusKnown / statusError`; `useMenuCanEdit` is false until known.
+  MenuEditor shows the loader (or the status error + retry) before any tab, editor or Stock redirect; AddonLibrary
+  waits, and both add-on pages go back to the menu on a status error; AddonFormPage's Save waits for the status.
+- **RW-9:** `fetchCategories` remembers a forced reload asked for mid-load (module flag) and drops a response whose
+  outlet changed, then reloads. **RW-10 / RW-11:** Change POS sends no per-outlet ids and no longer shows them
+  (decision 9, nothing else built); its save also invalidates `POS_MENU_KEY` and resets the menu store; MenuEditor
+  reverts stale unsaved edits once the menu is POS-managed.
+- **Low items done:** RW-13 (outlet POS row labelled "POS"), RW-14 (provider-required message via i18n), RW-15
+  (shadcn Button in BrandPosDialog footer and "Change POS"), RW-17 (logout removes `brandOnboardingData`),
+  RW-18 (comments touched here updated). Not done: RW-16 (order `posPush` race, unverified), RW-19 (product decision).
+- Lessons: a field that routes orders to a third party must never be partner-writable; and any gate derived from a
+  query must treat "loading" and "error" as closed, not as "false".
+
+## 2026-12-19 — Merchant ID never editable after creation; "hidden until sync" line; shared support contact
+
+Why: user decisions U1/U4/U5 (round U, 2026-12-19). A merchant ID routes orders to the POS, so editing it after
+creation (even until UStart locks it) invited mismatches; the lock-409 dance only existed to patch that.
+- **U1.** The merchant ID is typed once: onboarding (RestaurantInfo → AboutRestaurant submit) and AddRestaurantForm in
+  create mode. `PosMerchantIdField` with `readOnly` now renders plain text (label + value); EditRestaurantModal and
+  AddRestaurantForm (edit mode) use that, never send `posMerchantId`, and no longer treat it as required. Create-time
+  validation (required + 400 POS_MERCHANT_ID_INVALID on the field) is unchanged. Outlet detail shows it as an
+  `InfoField` (generic "POS merchant ID" label) only when saved.
+  Removed: `OutletInfo/PosMerchantIdRow.tsx` (edit dialog), `useSavePosMerchantId`, `outletInfoApi.updatePosMerchantId`
+  + `PosMerchantIdSaved`, `isPosMerchantIdLocked(Error)`, `POS_MERCHANT_ID_LOCKED_KEY`, i18n `posMerchantIdLocked`
+  (en+hi). Backend PUT /restaurants/{id}/pos-merchant-id is now unused by this app.
+- **U4.** MenuEditor's "Not synced yet" body (outlet view, `firstSyncPending` = never synced via `posSyncState`) adds
+  `dashboard.menuEditor.pos.hiddenUntilSync` (en+hi). No other tips.
+- **U5.** New `utils/supportContact.ts` (email + phone) used by `pages/HelpCenter.tsx` (was hard-coded) and the
+  "Contact UStart" step of `PosActivationDialog`. NOTE: the phone value (+91 98765 43210) looks like a placeholder -
+  confirm the real number; fixing it in the one constant fixes both places.
+- Not built/linted/tested (no npm allowed this session): run `npm run lint && npm run build`.
+
+## 2026-12-19 — Change POS collects merchant IDs again (user decision Q1)
+
+Why: the outlet-page merchant-ID editor was removed (the ID is never editable once entered), so the 2026-12-18 note
+"entered on its own outlet page" left no place to enter it after a POS switch.
+- `BrandPosDialog`: when the chosen provider has `requiresOutletRef` and differs from the brand's current
+  `posProviderId`, one required merchant-ID input per outlet (`PosMerchantIdField`, label from `posMerchantIdLabel`)
+  and a line `dashboard.outletInfo.brand.pos.linkAfterApproval` (en+hi). Request: `PUT /api/v1/brands/pos`
+  `{ usesPos, posProviderId|posProviderName, outlets?: [{ restroId, posMerchantId }] }` - `outlets` only in that case;
+  never a restID/posStoreRef.
+- 400 POS_MERCHANT_ID_INVALID with `details.restroIds` marks those outlets' inputs; other errors stay a toast.
+- Not built/linted (no npm this session): run `npm run lint && npm run build`.
+
+### 2026-12-21 — build fixes after the POS round
+- `useOfferMenuCategories` passed `fetchCategories` straight to `queryFn`; once `fetchCategories(restroId?)` gained a
+  parameter, TanStack's query context landed in `restroId` (TS2769). Lesson: always wrap API calls in `queryFn: () => fn()`
+  so a later optional parameter can't silently receive the context.
+- `PosMerchantIdField.required` is optional now: the read-only view (U1) has no required mark.
+
+### 2026-12-21 — Menu editor infinite scroll (user request)
+- Root cause of "only the first 5 dishes": the backend serializes pages VIA_DTO (`{content, page:{number,totalPages}}`),
+  but `fetchCategoryItems` read top-level `totalPages` / `pageable.pageNumber` → always "page 1 of 1", so
+  `hasMore` was false and the next page was never requested. Now reads `page.*` (legacy fields as fallback).
+  Lesson: any new paged call must read `response.page`.
+- `MenuItemList` now loads the next page when 60% of the loaded list is scrolled into view (`SCROLL_LOAD_THRESHOLD`,
+  onScroll of the item panel), and keeps loading while a short page can't fill the panel. The bottom-sentinel
+  IntersectionObserver was removed.

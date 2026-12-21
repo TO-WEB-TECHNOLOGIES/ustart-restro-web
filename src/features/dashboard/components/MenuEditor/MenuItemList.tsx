@@ -1,5 +1,6 @@
-import { useRef, useEffect, useState, useMemo } from "react";
+import { useRef, useEffect, useState, useMemo, useCallback } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useMenuCanEdit } from "../../hooks/usePosMenu";
 import {
   Plus,
   Search,
@@ -22,6 +23,9 @@ import { useItemOutletSave } from "../../hooks/useItemOutletSave";
 import { AllOutletsConfirmDialog } from "./AllOutletsConfirmDialog";
 import { motion } from "framer-motion";
 
+/** 2026-12-21 (user request): fetch the next page once this share of the loaded list has been scrolled into view. */
+const SCROLL_LOAD_THRESHOLD = 0.6;
+
 interface MenuItemListProps {
   onOpenSidebar?: () => void;
 }
@@ -38,6 +42,9 @@ export const MenuItemList = ({ onOpenSidebar }: MenuItemListProps) => {
 
   // Detect if we're on the stock management page
   const isStockPage = location.pathname.includes("/stock");
+  // 2026-12-05: outlet managers can't add dishes (availability only) - the Add buttons are hidden.
+  // 2026-12-12 (M56): no adding to a POS-managed menu either (useMenuCanEdit).
+  const { canEdit: canAddItems } = useMenuCanEdit();
 
   const {
     selectedCategory,
@@ -120,7 +127,8 @@ export const MenuItemList = ({ onOpenSidebar }: MenuItemListProps) => {
     }
   }, [showFilters, filters]);
 
-  const observerTarget = useRef<HTMLDivElement>(null);
+  // 2026-12-21: the scrollable item panel - infinite scroll measures its scroll depth (was a sentinel observer).
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   // Close filters on click outside
   useEffect(() => {
@@ -136,33 +144,23 @@ export const MenuItemList = ({ onOpenSidebar }: MenuItemListProps) => {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Infinite Scroll Implementation
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (
-          entries[0].isIntersecting &&
-          hasMore &&
-          !isCurrentCategoryItemsLoading &&
-          selectedCategoryId !== null
-        ) {
-          fetchNextPage(selectedCategoryId);
-        }
-      },
-      { threshold: 0.1 },
-    );
-
-    if (observerTarget.current) {
-      observer.observe(observerTarget.current);
+  // 2026-12-21 (user request): infinite scroll by scroll depth. The next page of the open category is fetched once
+  // 60% of the loaded list has been scrolled into view (scrollTop + visible height >= 60% of the content height), and
+  // again for every page until the category has none left. Replaces a bottom-sentinel IntersectionObserver that fired
+  // only at the very end. The store's fetchNextPage already ignores calls while a page is loading or none is left.
+  const tryLoadMore = useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el || !hasMore || isCurrentCategoryItemsLoading || selectedCategoryId === null) return;
+    if ((el.scrollTop + el.clientHeight) / el.scrollHeight >= SCROLL_LOAD_THRESHOLD) {
+      fetchNextPage(selectedCategoryId);
     }
+  }, [hasMore, isCurrentCategoryItemsLoading, fetchNextPage, selectedCategoryId]);
 
-    return () => observer.disconnect();
-  }, [
-    hasMore,
-    isCurrentCategoryItemsLoading,
-    fetchNextPage,
-    selectedCategoryId,
-  ]);
+  // Also after each page lands (and on a category switch): a short page that doesn't fill the panel can't be
+  // scrolled, so it is already past the threshold - keep loading until the list scrolls or the category ends.
+  useEffect(() => {
+    tryLoadMore();
+  }, [tryLoadMore, allItems.length]);
 
   // Handle multi-select toggle for array filters (STAGED)
   const toggleStagedFilter = (key: "stock" | "foodType", value: any) => {
@@ -388,6 +386,7 @@ export const MenuItemList = ({ onOpenSidebar }: MenuItemListProps) => {
 
             <div className="hidden md:block flex-1" />
 
+            {canAddItems && (
             <button
               onClick={handleAddNewItem}
               className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-[var(--color-primary-blue)] hover:bg-[#1a3a5f] text-white text-sm font-black px-4 md:px-6 py-2 rounded-xl transition-all shadow-md active:scale-95"
@@ -397,12 +396,13 @@ export const MenuItemList = ({ onOpenSidebar }: MenuItemListProps) => {
                 {t("dashboard.menuEditor.addNewItem")}
               </span>
             </button>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Scrollable Container */}
-      <div className="flex-1 overflow-y-auto">
+      {/* Scrollable Container (2026-12-21: drives infinite scroll, see tryLoadMore) */}
+      <div ref={scrollContainerRef} onScroll={tryLoadMore} className="flex-1 overflow-y-auto">
         <div className="w-full px-4 md:px-8 py-4">
           {/* Category Title & Description */}
           <div className="mb-6 md:mb-8 flex items-start justify-between">
@@ -455,6 +455,7 @@ export const MenuItemList = ({ onOpenSidebar }: MenuItemListProps) => {
               <h3 className="text-base md:text-lg font-black text-slate-800 dark:text-white mb-2 text-center px-4">
                 {t("dashboard.menuEditor.noItemsInCategory")}
               </h3>
+              {canAddItems && (
               <button
                 onClick={handleAddNewItem}
                 className="mt-4 flex items-center gap-2 bg-[var(--color-primary-blue)] text-white text-xs font-black px-5 py-2.5 rounded-xl hover:bg-[#1a3a5f] transition-all"
@@ -462,6 +463,7 @@ export const MenuItemList = ({ onOpenSidebar }: MenuItemListProps) => {
                 <Plus className="w-4 h-4" />
                 {t("dashboard.menuEditor.addNewItem")}
               </button>
+              )}
             </div>
           ) : (
             <div className="space-y-4">
@@ -471,11 +473,8 @@ export const MenuItemList = ({ onOpenSidebar }: MenuItemListProps) => {
                 ))}
               </div>
 
-              {/* Infinite Scroll Sentinel */}
-              <div
-                ref={observerTarget}
-                className="h-20 flex items-center justify-center"
-              >
+              {/* Next-page loading indicator (2026-12-21: no longer the scroll trigger) */}
+              <div className="h-20 flex items-center justify-center">
                 {hasMore && (
                   <div className="flex items-center gap-2 text-slate-400 text-sm font-medium">
                     <Loader2 className="w-4 h-4 animate-spin" />

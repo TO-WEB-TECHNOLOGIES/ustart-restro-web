@@ -9,7 +9,22 @@ export interface Cuisine {
 export interface PosProvider {
     posProviderId: number;
     posProviderName: string;
+    // 2026-12-12: provider data that decides whether outlets give an id at the POS
+    // (see features/onboarding/utils/posMerchantId.ts). outletRefLabel is null when not required.
+    code?: string;
+    requiresOutletRef?: boolean;
+    outletRefLabel?: string | null;
+    // 2026-12-18 (RW-1): label of the merchant ID the partner enters (e.g. "Petpooja Outlet ID").
+    // outletRefLabel names the POS's restaurant ID, which only UStart enters - not shown to partners.
+    merchantIdLabel?: string | null;
 }
+
+/**
+ * 2026-12-18 (user decision 3): a POS-mapped outlet's / brand's coarse go-live state. WAITING_FOR_ACTIVATION =
+ * approved, UStart is setting it up; ACTIVE = live. null / absent = not POS-mapped, or still in review. The
+ * partner sees only these two states, never UStart's internal steps.
+ */
+export type PosOnboarding = 'WAITING_FOR_ACTIVATION' | 'ACTIVE';
 
 export interface PersonalInfo {
     fullName: string;
@@ -37,6 +52,9 @@ export interface RestaurantInfo {
     location?: string;
     usesPos: boolean;
     posProvider?: string;
+    // 2026-12-18 (RW-1, was posStoreRef): the single outlet's merchant ID, only when the provider has
+    // requiresOutletRef. The POS's restaurant ID is never sent (400 POS_STORE_REF_NOT_ALLOWED).
+    posMerchantId?: string;
 }
 
 export interface AboutRestaurant {

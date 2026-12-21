@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { ImagePreviewDialog } from "@/features/onboarding/components/common/ImagePreviewDialog";
 import { getErrorMessage } from "@/utils/error";
+import { useAuth } from "@/context/AuthContext";
 import { useCuisineNames, useOutletDetail } from "../../hooks/useOutletInfo";
 import { BankSection } from "./BankSection";
 import { CommissionSection } from "./CommissionSection";
@@ -36,6 +37,10 @@ export const OutletDetailView = ({ restroId, showBack = false }: OutletDetailVie
   const k = "dashboard.outletInfo.";
   const detail = useOutletDetail(restroId);
   const cuisines = useCuisineNames();
+  // 2026-12-05 (user request): outlet managers (token with restroId) only view their outlet's info - no
+  // Edit / add / change buttons; the backend refuses those changes for them too.
+  const { user } = useAuth();
+  const canEdit = !user?.restroId;
   // The image being enlarged (one dialog for the page).
   const [preview, setPreview] = useState<{ url: string; title: string } | null>(null);
   const notSet = t(`${k}notSet`);
@@ -100,7 +105,7 @@ export const OutletDetailView = ({ restroId, showBack = false }: OutletDetailVie
             <Lock className="w-3.5 h-3.5" />
             {t(`${k}locked`)}
           </span>
-        ) : (
+        ) : canEdit && (
           <Link
             to={`${INFO_PATH}/${outlet.restroId}/edit`}
             className="h-11 px-5 rounded-xl bg-secondary-orange hover:bg-orange-500 text-white text-sm font-bold shadow-lg shadow-secondary-orange/20 flex items-center gap-2 self-start sm:self-auto"
@@ -180,6 +185,11 @@ export const OutletDetailView = ({ restroId, showBack = false }: OutletDetailVie
               fallback={notSet}
             />
             <InfoField label={t(`${k}fields.pos`)} value={outlet.usesPos ? outlet.posProvider : t(`${k}fields.noPos`)} fallback={notSet} />
+            {/* 2026-12-19 (user decision U1): the POS merchant ID is read-only everywhere after creation - plain text
+                here (the editable PosMerchantIdRow dialog was removed), shown only when one is saved. */}
+            {outlet.posMerchantId && (
+              <InfoField label={t(`${k}fields.posMerchantId`)} value={outlet.posMerchantId} fallback={notSet} />
+            )}
           </div>
         </InfoSection>
 
@@ -206,7 +216,7 @@ export const OutletDetailView = ({ restroId, showBack = false }: OutletDetailVie
 
       {/* 2026-11-12: the outlet's own managers + POCs (brand ones are shown under All Locations). */}
       <PeopleSection scope={{ kind: "outlet", restroId: outlet.restroId }} />
-      <BankSection scope={{ kind: "outlet", restroId: outlet.restroId }} isActive={outlet.status === "ACTIVE"} />
+      <BankSection scope={{ kind: "outlet", restroId: outlet.restroId }} isActive={outlet.status === "ACTIVE"} canEdit={canEdit} />
 
       <ImagePreviewDialog url={preview?.url ?? null} title={preview?.title ?? ""} onClose={() => setPreview(null)} />
     </div>

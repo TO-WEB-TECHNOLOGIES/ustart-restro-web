@@ -164,6 +164,12 @@ const updateCategoryInTree = (categories: Category[], categoryId: number, update
 };
 
 /**
+ * 2026-12-18 (review RW-9): a forced fetchCategories asked for while a load was running. Module state, not store
+ * state: it only coordinates in-flight requests and must never be persisted to sessionStorage.
+ */
+let categoriesReloadQueued = false;
+
+/**
  * Helper to add a new category to the hierarchical tree locally.
  */
 /**
@@ -370,7 +376,12 @@ export const useMenuStore = create<MenuStore>()(
                 const { categories, lastCategoriesFetch, isCategoriesLoading, isDirty } = get();
                 const REVALIDATE_TIME = 30 * 1000;
 
-                if (isCategoriesLoading) return;
+                // 2026-12-18 (review RW-9): a forced reload asked for while another load runs (outlet switch, a sync
+                // landing) used to be dropped here. Remember it; the running load re-runs once it finishes.
+                if (isCategoriesLoading) {
+                    if (force) categoriesReloadQueued = true;
+                    return;
+                }
 
                 const isFresh = !force && lastCategoriesFetch && (Date.now() - lastCategoriesFetch < REVALIDATE_TIME);
 
@@ -383,9 +394,18 @@ export const useMenuStore = create<MenuStore>()(
                 }
 
                 set({ isCategoriesLoading: true });
+                categoriesReloadQueued = false;
 
+                // 2026-12-12 (M56): for the header's outlet (POS-managed menus are per outlet).
+                const outletId = menuOutletId();
                 try {
-                    const flatData = await fetchCategories();
+                    const flatData = await fetchCategories(outletId);
+                    // 2026-12-18 (review RW-9): the outlet changed, or a forced reload was queued, while this was
+                    // loading - this tree is stale (another outlet's, or pre-sync), so drop it and load again.
+                    if (categoriesReloadQueued || menuOutletId() !== outletId) {
+                        set({ isCategoriesLoading: false });
+                        return get().fetchCategories(true);
+                    }
                     const treeData = buildCategoryTree(flatData);
 
                     set({
@@ -396,6 +416,7 @@ export const useMenuStore = create<MenuStore>()(
                 } catch (error) {
                     console.error('Menu Store: Failed to fetch categories:', error);
                     set({ isCategoriesLoading: false });
+                    if (categoriesReloadQueued) return get().fetchCategories(true);
                 }
             },
 
@@ -774,6 +795,9 @@ export const useMenuStore = create<MenuStore>()(
                     }
                 } catch (error) {
                     console.error('Failed to create category:', error);
+                    // 2026-12-05: rethrown so AddCategoryModal can show the server's reason (e.g. the 409
+                    // "name already exists") and stay open; it used to close as if the save worked.
+                    throw error;
                 } finally {
                     set({ isSubmitting: false });
                 }
@@ -806,6 +830,9 @@ export const useMenuStore = create<MenuStore>()(
                     }
                 } catch (error) {
                     console.error('Failed to update category:', error);
+                    // 2026-12-05: rethrown so AddCategoryModal can show the server's reason (e.g. the 409
+                    // "name already exists") and stay open; it used to close as if the save worked.
+                    throw error;
                 } finally {
                     set({ isSubmitting: false });
                 }

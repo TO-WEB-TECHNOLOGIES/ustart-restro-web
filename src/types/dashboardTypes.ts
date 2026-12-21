@@ -62,6 +62,8 @@ export interface Order {
     discountAmount?: number;
     discountCoupon?: string;
     restroId: string;
+    // 2026-12-12 (backend M57): POS push status of the order (POS-linked outlets only); undefined = not a POS order.
+    posPush?: 'SENT' | 'FAILED' | 'PENDING';
 }
 
 export interface OutletStatus {

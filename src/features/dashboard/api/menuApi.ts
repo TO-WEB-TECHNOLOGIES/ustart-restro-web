@@ -85,10 +85,14 @@ export interface MenuItemResponseDTO {
  * Returns categories mapped to the internal `Category` type.
  * @returns {Promise<Category[]>}
  */
-export const fetchCategories = async (): Promise<Category[]> => {
+export const fetchCategories = async (restroId?: string): Promise<Category[]> => {
     // Note: Assuming a non-paginated or large page fetch for the initial category tree.
     // Replace with standard pagination logic if the backend requires strict pagination for categories.
-    const response = await api.get<{ content: CategoryResponseDTO[] }>('/api/v1/menu/categories/?size=100');
+    // 2026-12-12 (backend M56): the outlet picked in the header. A POS-managed brand has one menu per outlet and
+    // lists its categories only with restroId; for every other brand the list is the same with or without it.
+    const response = await api.get<{ content: CategoryResponseDTO[] }>('/api/v1/menu/categories/', {
+        params: restroId ? { size: 100, restroId } : { size: 100 },
+    });
     
     // Fallback to empty array if content is missing
     const content = response.data?.content || [];
@@ -203,15 +207,26 @@ export const fetchCategoryItems = async (
             }
         }
 
-        const response = await api.get<{ content: MenuItemResponseDTO[], totalPages: number, pageable: { pageNumber: number } }>(`/api/v1/menu/items?${queryParams.toString()}`);
+        // 2026-12-21 (infinite scroll fix): the backend serializes pages VIA_DTO (WebConfig) - paging sits under
+        // `page` ({ size, number, totalElements, totalPages }), not at the top level. Reading the old top-level
+        // totalPages / pageable.pageNumber always gave "1 of 1", so only a category's first page ever loaded.
+        // The legacy fields stay as a fallback.
+        const response = await api.get<{
+            content: MenuItemResponseDTO[];
+            page?: { number: number; totalPages: number };
+            totalPages?: number;
+            pageable?: { pageNumber: number };
+        }>(`/api/v1/menu/items?${queryParams.toString()}`);
         
         const mappedItems: MenuItem[] = (response.data.content || []).map(mapListItem);
+        const pageNumber = response.data.page?.number ?? response.data.pageable?.pageNumber ?? 0;
+        const totalPages = response.data.page?.totalPages ?? response.data.totalPages ?? 1;
 
         return {
             items: mappedItems,
-            totalPages: response.data.totalPages || 1,
+            totalPages: totalPages || 1,
             // Convert back to 1-indexed for frontend
-            currentPage: (response.data.pageable?.pageNumber || 0) + 1
+            currentPage: pageNumber + 1
         };
     } catch (error) {
         console.error(`API Call: Error fetching items for category ${categoryId}:`, error);

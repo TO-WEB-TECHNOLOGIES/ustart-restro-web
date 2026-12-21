@@ -14,10 +14,14 @@ import {
   type AboutRestaurantValues,
 } from "../schemas";
 import { LocationPicker } from "./common/LocationPicker";
+import { PosMerchantIdField } from "./common/PosMerchantIdField";
+import { findPosProvider, posMerchantIdLabel } from "../utils/posMerchantId";
 import { masterDataService } from "../api/masterData";
 import { type AddressSearchResult } from "../api/addressService";
-import ReactSelect, { components as SelectComponents, type SingleValueProps } from "react-select";
-import CreatableSelect from "react-select/creatable";
+import ReactSelect from "react-select";
+// 2026-12-12 (Change POS): the provider CreatableSelect now lives in common/PosProviderSelect (shared
+// with Outlet Info's Change POS dialog); behaviour unchanged.
+import { PosProviderSelect } from "./common/PosProviderSelect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -55,19 +59,6 @@ const parseLatLng = (value?: string) => {
   return { lat, lng };
 };
 
-type SelectOption = { value: string; label: string };
-
-// Renders the selected/typed POS provider as a pill rather than plain text, so a committed
-// value reads as clearly "selected" at a glance (same rounded-pill language as elsewhere in
-// this form, e.g. the confirm modal's address chip).
-const PosProviderPill = (props: SingleValueProps<SelectOption, false>) => (
-  <SelectComponents.SingleValue {...props}>
-    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-orange-50 border border-secondary-orange text-secondary-orange text-sm font-semibold">
-      {props.data.label}
-    </span>
-  </SelectComponents.SingleValue>
-);
-
 /**
  * RestaurantInfo Component
  * Step 2 of the onboarding flow, with two internal views on the same route: "info" (identity/
@@ -90,10 +81,6 @@ export const RestaurantInfo = () => {
   // type/cuisine/menu/dish images (moved in from AboutRestaurant.tsx's old "details" view) -
   // both are step 2 (same route), only the "documents" (FSSAI/bank) view stays on step 3.
   const [view, setView] = useState<"info" | "about">("info");
-  // Tracks in-progress typing in the POS provider CreatableSelect so a value typed but never
-  // explicitly submitted (no Enter, no clicking "Add") still gets committed on blur/focus
-  // change instead of silently being discarded.
-  const [posProviderInput, setPosProviderInput] = useState("");
 
   useErrorScrollObserver();
 
@@ -116,6 +103,7 @@ export const RestaurantInfo = () => {
       hasMultipleBranches: restaurantInfo.hasMultipleBranches ?? false,
       usesPos: restaurantInfo.usesPos ?? false,
       posProvider: restaurantInfo.posProvider || "",
+      posMerchantId: restaurantInfo.posMerchantId || "",
       registeredAddress: {
         line1: restaurantInfo.registeredAddress?.split("|")[0] || "",
         line2: restaurantInfo.registeredAddress?.split("|")[1] || "",
@@ -157,6 +145,20 @@ export const RestaurantInfo = () => {
     [posProviderData],
   );
 
+  // 2026-12-12: the single outlet's POS id - shown only for a single-outlet brand whose chosen provider
+  // requires one (provider data, not its name).
+  // 2026-12-18 (review RW-1, user decisions 1-2): it is the outlet's merchant ID (label = merchantIdLabel), never
+  // the POS's restaurant ID, and the backend requires it whenever it applies (Phase 1, PUT and Phase 2 -
+  // onboarding.md), so it is required whenever shown. No lock here: UStart can only map an approved outlet.
+  const posProviderValue = watch("posProvider");
+  const posMerchantIdProvider = usesPos
+    ? findPosProvider(posProviderData?.content, { name: posProviderValue })
+    : undefined;
+  const showPosMerchantId = !hasMultipleBranches && !!posMerchantIdProvider?.requiresOutletRef;
+  useEffect(() => {
+    setValue("posMerchantIdRequired", showPosMerchantId);
+  }, [showPosMerchantId, setValue]);
+
   // Info view's submit - no confirm modal here anymore, since Primary Address (the thing
   // actually being cross-checked) is no longer collected on this view. Goes straight to
   // "about" once identity/Registered Address are valid.
@@ -181,6 +183,14 @@ export const RestaurantInfo = () => {
 
     if (!data.usesPos) {
       transformedData.posProvider = "";
+    }
+
+    // 2026-12-12: UI-only flag. The id is cleared once the field no longer applies - but only when
+    // the provider list has loaded, so a failed fetch can't wipe a saved id.
+    delete transformedData.posMerchantIdRequired;
+    transformedData.posMerchantId = data.posMerchantId?.trim() || "";
+    if (posProviderData && !showPosMerchantId) {
+      transformedData.posMerchantId = "";
     }
 
     setRestaurantInfo(transformedData);
@@ -674,35 +684,11 @@ export const RestaurantInfo = () => {
                         control={control}
                         name="posProvider"
                         render={({ field }) => (
-                          <CreatableSelect
+                          <PosProviderSelect
+                            value={field.value || ""}
+                            onChange={field.onChange}
                             options={posProviderOptions}
-                            value={field.value ? { value: field.value, label: field.value } : null}
-                            inputValue={posProviderInput}
-                            onInputChange={(newValue, { action }) => {
-                              if (action === "input-change") setPosProviderInput(newValue);
-                            }}
-                            onChange={(opt) => {
-                              field.onChange(opt?.value || "");
-                              setPosProviderInput("");
-                            }}
-                            onBlur={() => {
-                              // Enter/clicking "Add" already commits via onChange - this
-                              // covers the case where the user types then clicks/tabs away
-                              // without either, so a typed value is never silently dropped.
-                              const trimmed = posProviderInput.trim();
-                              if (trimmed && trimmed !== field.value) {
-                                field.onChange(trimmed);
-                              }
-                              setPosProviderInput("");
-                            }}
-                            placeholder={t("onboarding.restaurant.form.posProviderPlaceholder")}
-                            noOptionsMessage={() => t("onboarding.restaurant.form.posProviderNoOptions")}
-                            formatCreateLabel={(input) => `${t("onboarding.restaurant.form.posCreateOptionLabel")} "${input}"`}
-                            components={{ SingleValue: PosProviderPill }}
-                            isClearable
                             menuPortalTarget={document.body}
-                            className="react-select-container"
-                            classNamePrefix="react-select"
                           />
                         )}
                       />
@@ -712,8 +698,22 @@ export const RestaurantInfo = () => {
                       <p className="text-sm font-medium text-secondary-orange pl-1">
                         {t("onboarding.restaurant.form.posProviderHint")}
                       </p>
-                      {errors.posProvider && (
-                        <p className="text-red-300 text-xs pl-1">{errors.posProvider.message}</p>
+                      {/* 2026-12-18 (review RW-14): the message is an i18n key now. */}
+                      {errors.posProvider?.message && (
+                        <p className="text-red-300 text-xs pl-1">{t(errors.posProvider.message)}</p>
+                      )}
+                      {showPosMerchantId && (
+                        <PosMerchantIdField
+                          id="onboarding-pos-merchant-id"
+                          className="pt-3"
+                          label={posMerchantIdLabel(posMerchantIdProvider, t)}
+                          required
+                          errorKey={errors.posMerchantId?.message}
+                          labelClassName="text-white font-semibold"
+                          inputClassName="text-slate-900 bg-white"
+                          errorClassName="text-red-300 dark:text-red-300 font-normal"
+                          {...register("posMerchantId")}
+                        />
                       )}
                     </div>
                   )}

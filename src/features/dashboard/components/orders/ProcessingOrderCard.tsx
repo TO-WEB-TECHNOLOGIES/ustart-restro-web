@@ -6,6 +6,7 @@ import { useRestaurantStore } from '../../store/useRestaurantStore';
 import { CancelOrderModal } from './CancelOrderModal';
 import { DelayedOrderModal } from './DelayedOrderModal';
 import { OrderItemExtras } from './OrderItemExtras';
+import { PosPushBadge } from './PosPushBadge';
 import { HelpModal } from './HelpModal';
 import { ALL_LOCATIONS_ID } from '@/types/storeTypes';
 import { ORDER_STATUS_GROUPS } from '../../store/useOrderStore';
@@ -131,6 +132,7 @@ export const ProcessingOrderCard = ({ order, onAction, onExtendTime, onCancel, o
                                     {matchedAddress.label}
                                 </span>
                             )}
+                            <PosPushBadge status={order.posPush} />
                         </div>
                         {/* Buttons removed as per user request */}
                     </div>

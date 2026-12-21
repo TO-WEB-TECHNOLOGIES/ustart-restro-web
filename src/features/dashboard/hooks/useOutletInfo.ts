@@ -4,11 +4,13 @@ import { restaurantService } from '@/api/restaurantService';
 import { useOnboardingStore } from '@/features/onboarding/store/useOnboardingStore';
 import { masterDataService } from '@/features/onboarding/api/masterData';
 import {
-    outletInfoApi, type BankAccountRequest, type BrandUpdate, type CommissionPlans, type CommissionTier,
+    outletInfoApi, type BankAccountRequest, type BrandPosUpdate, type BrandUpdate, type CommissionPlans, type CommissionTier,
     type Manager, type ManagerRequest, type OutletBankAccount, type OutletPoc, type People, type PeopleScope,
     type PocRequest,
 } from '../api/outletInfoApi';
 import { OUTLET_STATUS_KEY } from './useOutletStatus';
+import { POS_MENU_KEY } from '../api/posMenuApi';
+import { useMenuStore } from '../store/useMenuStore';
 
 /**
  * 2026-11-12: queries for the Outlet Info page. Everything sits under OUTLET_INFO_KEY so logout
@@ -120,6 +122,23 @@ export const useBrandDetail = (enabled = true) =>
     });
 
 /**
+ * 2026-12-18 (user decision 3): the brand's POS go-live state (GET /api/v1/brands → posOnboarding) for onboarding's
+ * Complete Setup page. Same cache entry as useBrandDetail; while UStart is setting the brand up
+ * (WAITING_FOR_ACTIVATION) it re-reads every minute - only while the tab is visible (TanStack's default) - so the
+ * partner moves on by themselves once UStart activates the first outlet. No new query key, so logout clears it.
+ */
+const POS_ACTIVATION_POLL_MS = 60_000;
+export const useBrandPosOnboarding = (enabled: boolean) =>
+    useQuery({
+        queryKey: [OUTLET_INFO_KEY, 'brand'],
+        queryFn: outletInfoApi.getBrand,
+        enabled,
+        staleTime: 60_000,
+        refetchInterval: (q) => (q.state.data?.posOnboarding === 'WAITING_FOR_ACTIVATION' ? POS_ACTIVATION_POLL_MS : false),
+        select: (brand) => brand.posOnboarding ?? null,
+    });
+
+/**
  * Saves changed brand fields. The response's brand replaces the cache at once (no refetch); outlet
  * status and cards are refreshed because a live brand's edit takes every outlet offline.
  */
@@ -131,6 +150,31 @@ export const useSaveBrand = () => {
         onSuccess: (brand) => {
             queryClient.setQueryData([OUTLET_INFO_KEY, 'brand'], brand);
             void refresh();
+        },
+    });
+};
+
+/** 2026-12-12 (Change POS): the brand's POS, for the dialog (brand-level logins). */
+export const useBrandPos = (enabled: boolean) =>
+    useQuery({ queryKey: [OUTLET_INFO_KEY, 'brandPos'], queryFn: outletInfoApi.getBrandPos, enabled });
+
+/**
+ * 2026-12-12 (Change POS): saves the brand's provider. Everything is refreshed:
+ * the brand, every outlet's detail (POS fields) and, for a live brand, the statuses.
+ * 2026-12-18 (review RW-10): also who manages the menu - the POS status query (it was cached for 30 s, so the menu
+ * stayed editable / view-only after a switch) and the persisted menu editor store (categories and unsaved edits of
+ * the old owner).
+ */
+export const useSaveBrandPos = () => {
+    const queryClient = useQueryClient();
+    const refresh = useRefreshOutletInfo();
+    return useMutation({
+        mutationFn: (update: BrandPosUpdate) => outletInfoApi.updateBrandPos(update),
+        onSuccess: (saved) => {
+            queryClient.setQueryData([OUTLET_INFO_KEY, 'brandPos'], saved);
+            void refresh();
+            void queryClient.invalidateQueries({ queryKey: [POS_MENU_KEY] });
+            useMenuStore.getState().reset();
         },
     });
 };

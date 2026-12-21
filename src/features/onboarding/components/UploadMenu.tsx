@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { CategorySidebar } from "../../dashboard/components/MenuEditor/CategorySidebar";
 import { MenuItemList } from "../../dashboard/components/MenuEditor/MenuItemList";
 import { AddItemPage } from "../../dashboard/components/MenuEditor/AddItemPage";
@@ -19,6 +19,7 @@ import { getErrorMessage } from "@/utils/error";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
 import { useErrorScrollObserver } from "../utils/errorScrollObserver";
+import { usePosMenu } from "../../dashboard/hooks/usePosMenu";
 
 /**
  * UploadMenu component for the onboarding flow.
@@ -39,6 +40,10 @@ export const UploadMenu = () => {
   } = useMenu();
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isCompleting, setIsCompleting] = useState(false);
+  // 2026-12-18 (review RW-8, user decision 3): a POS brand has no menu step and can't activate itself - UStart does.
+  // It is sent back to Complete Setup (also on a failed status call, which retries there); the editor stays hidden
+  // until the status is known, so a POS brand never sees an empty, non-editable menu step.
+  const { posManaged, statusKnown: posStatusKnown, statusError: posStatusError } = usePosMenu();
 
   useErrorScrollObserver();
 
@@ -88,7 +93,11 @@ export const UploadMenu = () => {
     }
   };
 
-  if (isCategoriesLoading && categories.length === 0) {
+  if (posManaged || posStatusError) {
+    return <Navigate to="/grow-with-ustart/complete" replace />;
+  }
+
+  if (!posStatusKnown || (isCategoriesLoading && categories.length === 0)) {
     return (
       <div className="flex flex-col items-center justify-center h-[calc(100vh-64px)] w-full bg-white">
         <Loader2 className="w-10 h-10 animate-spin text-[var(--color-primary-blue)] mb-4" />

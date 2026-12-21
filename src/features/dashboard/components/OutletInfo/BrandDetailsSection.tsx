@@ -2,10 +2,12 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AlertCircle, Building2, FileText, Loader2, Pencil } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { Button } from "@/components/ui/button";
 import { getErrorMessage } from "@/utils/error";
 import { ImagePreviewDialog } from "@/features/onboarding/components/common/ImagePreviewDialog";
 import { useBrandDetail } from "../../hooks/useOutletInfo";
 import { BrandEditForm } from "./BrandEditForm";
+import { BrandPosDialog } from "./BrandPosDialog";
 import { BankSection } from "./BankSection";
 import { CommissionSection } from "./CommissionSection";
 import { PeopleSection } from "./PeopleSection";
@@ -19,6 +21,8 @@ import { formatAddress } from "./outletInfoFormat";
  * count, plus the commission plan (one plan for every outlet, with Change). Brand-level logins get
  * Edit, which swaps the view for BrandEditForm in the same card. While an edit waits for approval a
  * notice says all outlets are offline.
+ * 2026-12-12 (Change POS): also shows the brand's POS; brand-level logins open BrandPosDialog to change
+ * it (provider + every outlet's id in one save).
  */
 export const BrandDetailsSection = () => {
   const { t, i18n } = useTranslation();
@@ -26,6 +30,8 @@ export const BrandDetailsSection = () => {
   const { user } = useAuth();
   const brand = useBrandDetail();
   const [editing, setEditing] = useState(false);
+  // 2026-12-12 (Change POS): the brand POS dialog (brand-level logins only).
+  const [changingPos, setChangingPos] = useState(false);
   const [preview, setPreview] = useState<{ url: string; title: string } | null>(null);
   const notSet = t("dashboard.outletInfo.notSet");
   const isBrandUser = !user?.restroId;
@@ -100,6 +106,23 @@ export const BrandDetailsSection = () => {
               <div className="col-span-2">
                 <InfoField label={t(`${k}fields.address`)} value={formatAddress(b.address)} fallback={notSet} />
               </div>
+              {/* 2026-12-12 (Change POS, user request): the brand's POS; brand-level logins can change it
+                  (outlet-level users only see it). */}
+              <InfoField
+                label={t(`${k}pos.field`)}
+                fallback={notSet}
+                value={
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    {b.usesPos ? b.posProvider || t(`${k}pos.yes`) : t(`${k}pos.noPos`)}
+                    {isBrandUser && (
+                      // 2026-12-18 (review RW-15): shadcn Button (link variant) instead of a raw <button>.
+                      <Button type="button" variant="link" onClick={() => setChangingPos(true)} className="h-auto p-0 text-sm font-bold text-secondary-orange">
+                        {t(`${k}pos.change`)}
+                      </Button>
+                    )}
+                  </span>
+                }
+              />
               <div className="col-span-2 lg:col-span-4">
                 <InfoField label={t(`${k}fields.description`)} value={b.description} fallback={notSet} />
               </div>
@@ -126,6 +149,7 @@ export const BrandDetailsSection = () => {
       <BankSection scope={{ kind: "brand" }} isActive={b.status === "ACTIVE"} canEdit={isBrandUser} />
 
       <ImagePreviewDialog url={preview?.url ?? null} title={preview?.title ?? ""} onClose={() => setPreview(null)} />
+      {changingPos && isBrandUser && <BrandPosDialog onClose={() => setChangingPos(false)} />}
     </div>
   );
 };

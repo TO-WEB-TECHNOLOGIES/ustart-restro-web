@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2, ArrowRight, FileUp, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,15 +15,43 @@ import { useOnboardingStore } from "../store/useOnboardingStore";
 import { BulkScheduleModal } from "./common/BulkScheduleModal";
 import { useErrorScrollObserver } from "../utils/errorScrollObserver";
 import { type RestroDay } from "@/types/restaurantTypes";
+import { usePosMenu } from "@/features/dashboard/hooks/usePosMenu";
+import { useBrandPosOnboarding } from "@/features/dashboard/hooks/useOutletInfo";
+import { onboardingService } from "../api/onboardingService";
+import { PosActivationDialog } from "./common/PosActivationDialog";
 
 // --- Main Component ---
 
 export const CompleteSetup = () => {
   const { t } = useTranslation();
-  const { isMultipleRestro, setIsMultipleRestro, user, refreshSession } =
+  const { isMultipleRestro, setIsMultipleRestro, user, refreshSession, login } =
     useAuth();
+  // 2026-12-12 (backend ARCHITECTURE_REVIEW M56, user change 3): when the brand's POS manages the menu (decided by
+  // the provider's data on the backend, never its name) there is no menu step.
+  // 2026-12-18 (user decisions 3-4, review RW-8): "Activate Brand" no longer activates a POS brand - UStart does,
+  // once it has set the outlet up with the POS. The partner stays on this page (dashboard locked) and sees only
+  // their own steps (PosActivationDialog). The final button waits for the POS status, so a slow or failed status
+  // call can no longer send a POS brand to the menu step.
+  const {
+    posManaged, statusKnown: posStatusKnown, statusError: posStatusError, refetch: refetchPosStatus,
+  } = usePosMenu();
+  const [showPosActivation, setShowPosActivation] = useState(false);
+  const { data: posOnboarding } = useBrandPosOnboarding(posManaged);
+  // 2026-12-18 (decision 3): UStart activated the brand (GET /brands posOnboarding = ACTIVE, polled while waiting).
+  // A token refresh carries the ACTIVE brand status, which unlocks the dashboard; then go there. Once only.
+  const posActivationHandled = useRef(false);
   const [initialIsMultipleRestro] = useState(isMultipleRestro);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (posOnboarding !== "ACTIVE" || posActivationHandled.current) return;
+    posActivationHandled.current = true;
+    refreshSession()
+      .then((status) => {
+        if (status === "ACTIVE") navigate("/dashboard", { replace: true });
+      })
+      .catch((err) => console.error("Failed to refresh session after POS activation", err));
+  }, [posOnboarding, refreshSession, navigate]);
 
   // View state: 'list' is the main dashboard, 'add' is the new form
   const [view, setView] = useState<"list" | "add">("list");
@@ -169,6 +197,13 @@ export const CompleteSetup = () => {
   }, []);
 
   const handleFinalSubmit = async () => {
+    // 2026-12-18 (review RW-8): without the POS status we can't tell the menu step from activation - retry it.
+    if (!posStatusKnown) {
+      void refetchPosStatus();
+      toast.error(t("dashboard.statusError"));
+      return;
+    }
+
     if (restaurants.length === 0) {
       toast.error(
         t(
@@ -232,6 +267,23 @@ export const CompleteSetup = () => {
         await restaurantService.updateBrand({ isMultipleRestro });
         // 2026-10-19: refresh so the isMultipleRestro claim matches before the menu step.
         await refreshSession();
+      }
+      if (posManaged) {
+        // 2026-12-18 (decisions 3-4): for a POS brand this only asks; UStart activates. WAITING_FOR_ACTIVATION →
+        // the partner's steps, stay here (dashboard locked). ACTIVE → UStart already activated it: the fresh token
+        // carries the ACTIVE brand, so go to the dashboard. The old path that took every POS brand to the
+        // dashboard is gone.
+        const response = await onboardingService.activateBrand();
+        if (response.accessToken) {
+          login(response.accessToken);
+        }
+        if (response.posOnboarding === "ACTIVE") {
+          toast.success(t("onboarding.steps.upload.activated"));
+          navigate("/dashboard", { replace: true });
+        } else {
+          setShowPosActivation(true);
+        }
+        return;
       }
       navigate("/grow-with-ustart/upload-menu");
     } catch (error: any) {
@@ -458,16 +510,18 @@ export const CompleteSetup = () => {
               size="lg"
               className="bg-slate-900 hover:bg-black text-white px-10 h-14 rounded-2xl shadow-xl shadow-slate-200 transition-all active:scale-95 group w-full md:w-auto"
               onClick={handleFinalSubmit}
-              disabled={isSaving}
+              disabled={isSaving || (!posStatusKnown && !posStatusError)}
             >
-              {isSaving ? (
+              {isSaving || (!posStatusKnown && !posStatusError) ? (
                 <Loader2 className="w-6 h-6 animate-spin" />
               ) : (
                 <>
-                  {t(
-                    "onboarding.restaurant.complete.moveToMenu",
-                    "Move to Menu",
-                  )}
+                  {posManaged
+                    ? t("onboarding.restaurant.complete.activateBrand")
+                    : t(
+                        "onboarding.restaurant.complete.moveToMenu",
+                        "Move to Menu",
+                      )}
                   <ArrowRight className="w-5 h-5 ml-3 group-hover:translate-x-1 transition-transform" />
                 </>
               )}
@@ -487,6 +541,8 @@ export const CompleteSetup = () => {
           }}
         />
       )}
+
+      <PosActivationDialog open={showPosActivation} onClose={() => setShowPosActivation(false)} />
     </div>
   );
 };

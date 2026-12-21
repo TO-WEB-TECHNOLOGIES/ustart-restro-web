@@ -29,7 +29,6 @@ import { toast } from "sonner";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import ReactSelect from "react-select";
-import CreatableSelect from "react-select/creatable";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
 import { restaurantService } from "@/api/restaurantService";
@@ -49,6 +48,12 @@ import { FoodTypeButton } from "./common/FoodTypeSelector";
 import { LocationPicker } from "./common/LocationPicker";
 import { ImageCropModal } from "./common/ImageCropModal";
 import { useErrorScrollObserver, scrollToFirstError } from "../utils/errorScrollObserver";
+import { PosMerchantIdField } from "./common/PosMerchantIdField";
+import { OutletPosReadOnly } from "./common/OutletPosReadOnly";
+import {
+  findPosProvider,
+  posMerchantIdLabel,
+} from "../utils/posMerchantId";
 import { cn } from "@/lib/utils";
 
 /**
@@ -179,12 +184,16 @@ export const EditRestaurantModal = ({
     queryFn: () => masterDataService.getPosProviders({ size: 50 }),
   });
 
-  const posProviderOptions = useMemo(() => {
-    return (posProviderData?.content || []).map((p) => ({
-      value: p.posProviderName,
-      label: p.posProviderName,
-    }));
-  }, [posProviderData]);
+  // 2026-12-12: the outlet's POS id, under the brand's provider (restaurantData.posProviderId).
+  // Shown only when that provider requires one; required only once an id is saved, so outlets without
+  // one aren't blocked. Not setup-locked: the backend lets it change in setup.
+  // 2026-12-18 (review RW-1/RW-2, user decisions 1-2): the outlet's merchant ID (label = merchantIdLabel) - never
+  // the POS's restaurant ID.
+  // 2026-12-19 (user decision U1): the merchant ID is entered once, when the outlet is created; here it is always
+  // plain read-only text (never sent, never validated), so no lock / required tracking is needed any more.
+  const brandPosProvider = findPosProvider(posProviderData?.content, { id: restaurantData?.posProviderId });
+  const showPosMerchantId = !!brandPosProvider?.requiresOutletRef;
+  const posMerchantIdFieldLabel = posMerchantIdLabel(brandPosProvider, t);
 
   // Transform initialData into form values
   const initialValues = useMemo(() => {
@@ -417,13 +426,9 @@ export const EditRestaurantModal = ({
         payload.coordinates = data.location;
       }
 
-      // POS
-      if (changedEditable(dirtyFields.usesPos)) {
-        payload.usesPos = data.usesPos;
-      }
-      if (changedEditable(dirtyFields.posProvider)) {
-        payload.posProvider = data.usesPos ? data.posProvider : undefined;
-      }
+      // 2026-12-13 (D3): usesPos / posProvider are no longer sent - read-only here, the backend ignores them on an
+      // outlet edit (POS is changed per brand).
+      // 2026-12-19 (U1): the merchant ID is never sent from an edit - it is read-only after creation.
 
       // Delivery settings
       if (dirtyFields.deliveryBy) {
@@ -1097,6 +1102,17 @@ export const EditRestaurantModal = ({
                       />
                     </div>
 
+                    {/* 2026-12-19 (U1): plain read-only text - the merchant ID can't be changed after creation. */}
+                    {showPosMerchantId && !!restaurantData?.posMerchantId && (
+                      <PosMerchantIdField
+                        id="edit-outlet-pos-merchant-id"
+                        label={posMerchantIdFieldLabel}
+                        value={restaurantData.posMerchantId}
+                        readOnly
+                        labelClassName="text-xs font-bold uppercase tracking-widest pl-1 dark:text-slate-300"
+                      />
+                    )}
+
                     <LockedSection locked={isLocked} className="space-y-6">
                     {/* 2026-10-19: per-outlet FSSAI number + expiry */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -1121,50 +1137,8 @@ export const EditRestaurantModal = ({
                       />
                     </div>
 
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between p-4 rounded-2xl bg-white border border-slate-100 shadow-sm transition-all hover:border-slate-200">
-                        <Label className="text-base font-bold">
-                          {t("onboarding.restaurant.form.posQuestion")}
-                        </Label>
-                        <Controller
-                          control={control}
-                          name="usesPos"
-                          render={({ field }) => (
-                            <Switch
-                              checked={field.value}
-                              onCheckedChange={(checked) => {
-                                field.onChange(checked);
-                                if (!checked) setValue("posProvider", "");
-                              }}
-                            />
-                          )}
-                        />
-                      </div>
-                      {watch("usesPos") && (
-                        <div className="space-y-1 animate-in fade-in slide-in-from-top-2 duration-300">
-                          <Controller
-                            control={control}
-                            name="posProvider"
-                            render={({ field }) => (
-                              <CreatableSelect
-                                options={posProviderOptions}
-                                value={field.value ? { value: field.value, label: field.value } : null}
-                                onChange={(opt) => field.onChange(opt?.value || "")}
-                                placeholder={t("onboarding.restaurant.form.posProviderPlaceholder")}
-                                formatCreateLabel={(input) => `${t("onboarding.restaurant.form.posCreateOptionLabel")} "${input}"`}
-                                isClearable
-                                menuPortalTarget={document.body}
-                                className="react-select-container"
-                                classNamePrefix="react-select"
-                              />
-                            )}
-                          />
-                          {errors.posProvider && (
-                            <p className="text-red-500 text-xs pl-1">{errors.posProvider.message}</p>
-                          )}
-                        </div>
-                      )}
-                    </div>
+                    {/* 2026-12-13 (D3): the brand's POS, read-only - it changes only from Brand Details → Change POS. */}
+                    <OutletPosReadOnly usesPos={restaurantData?.usesPos} posProvider={restaurantData?.posProvider} />
 
                     <div className="space-y-4">
                       <Label className="text-sm font-bold uppercase tracking-widest pl-1">

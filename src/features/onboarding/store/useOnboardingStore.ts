@@ -16,6 +16,8 @@ export interface RestaurantInfoState {
     location?: string;
     usesPos?: boolean;
     posProvider?: string;
+    // 2026-12-18 (RW-1, was posStoreRef): the single outlet's merchant ID (only when the provider requires one).
+    posMerchantId?: string;
 }
 
 export interface AboutRestaurantState {
@@ -107,6 +109,7 @@ const initialState = {
         location: '',
         usesPos: false,
         posProvider: '',
+        posMerchantId: '',
     },
     aboutRestaurant: {
         foodTypes: {

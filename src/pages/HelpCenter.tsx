@@ -9,6 +9,7 @@ import { Footer } from '@/features/home/components/Footer';
 import { Logo } from '@/components/ui/logo';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useNavigate } from 'react-router-dom';
+import { SUPPORT_EMAIL, SUPPORT_PHONE_DISPLAY, SUPPORT_PHONE_TEL } from '@/utils/supportContact';
 
 export const HelpCenter = () => {
     const { t } = useTranslation();
@@ -254,8 +255,8 @@ export const HelpCenter = () => {
                                 </div>
                                 <div>
                                     <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">{t('help.emailUs')}</p>
-                                    <a href="mailto:contact@ustart.in" className="font-bold text-slate-900 text-lg hover:text-secondary-orange transition-colors">
-                                        contact@ustart.in
+                                    <a href={`mailto:${SUPPORT_EMAIL}`} className="font-bold text-slate-900 text-lg hover:text-secondary-orange transition-colors">
+                                        {SUPPORT_EMAIL}
                                     </a>
                                 </div>
                             </div>
@@ -266,8 +267,8 @@ export const HelpCenter = () => {
                                 </div>
                                 <div>
                                     <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">{t('help.callUs')}</p>
-                                    <a href="tel:+919876543210" className="font-bold text-slate-900 text-lg hover:text-secondary-orange transition-colors">
-                                        +91 98765 43210
+                                    <a href={`tel:${SUPPORT_PHONE_TEL}`} className="font-bold text-slate-900 text-lg hover:text-secondary-orange transition-colors">
+                                        {SUPPORT_PHONE_DISPLAY}
                                     </a>
                                 </div>
                             </div>

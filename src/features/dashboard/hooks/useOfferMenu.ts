@@ -15,7 +15,9 @@ export const OFFER_MENU_PAGE_SIZE = 100;
 export const useOfferMenuCategories = () =>
     useQuery({
         queryKey: [RESTAURANT_OFFERS_KEY, 'menu', 'categories'],
-        queryFn: fetchCategories,
+        // 2026-12-21 (build fix): fetchCategories now takes an optional restroId (POS menus are per outlet). Passed
+        // directly, TanStack would hand it the query context as restroId - call it with none: the brand-wide menu.
+        queryFn: () => fetchCategories(),
     });
 
 /**

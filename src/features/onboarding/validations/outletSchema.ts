@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isPosMerchantIdMissing, POS_MERCHANT_ID_REQUIRED_KEY } from "../utils/posMerchantId";
 
 // Same format as the backend's RestaurantRequestDTO.PAN_REGEX.
 const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
@@ -96,6 +97,10 @@ export const addRestaurantSchema = z
     // POS
     usesPos: z.boolean(),
     posProvider: z.string().optional(),
+    // 2026-12-18 (RW-1, was posStoreRef): the outlet's merchant ID at the brand's POS. posMerchantIdRequired is
+    // UI-only (the form sets it from the brand's provider data; never sent) - see utils/posMerchantId.ts.
+    posMerchantId: z.string().optional(),
+    posMerchantIdRequired: z.boolean().optional(),
 
 
 
@@ -184,9 +189,13 @@ export const addRestaurantSchema = z
     (data) => !data.minCodValue || !data.maxCodValue || Number(data.minCodValue) <= Number(data.maxCodValue),
     { message: "Must be at least the minimum COD value", path: ["maxCodValue"], ...alwaysCheck },
   )
-  .refine((data) => !data.usesPos || !!data.posProvider, {
-    message: "Select a POS provider",
-    path: ["posProvider"],
+  // 2026-12-13 (D3): the "Select a POS provider" rule was removed - outlet forms show the brand's POS read-only and
+  // never send it, so an outlet with an incomplete brand POS must not block the rest of the edit.
+  // 2026-12-12: message is an i18n key, rendered with the provider's label by PosMerchantIdField.
+  .refine((data) => !isPosMerchantIdMissing(data), {
+    message: POS_MERCHANT_ID_REQUIRED_KEY,
+    path: ["posMerchantId"],
+    ...alwaysCheck,
   })
   .refine(
     (data) =>

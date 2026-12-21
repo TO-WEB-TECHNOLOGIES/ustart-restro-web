@@ -78,6 +78,10 @@ export interface RestaurantRequestDTO {
     gstNumber?: string;
     usesPos?: boolean;
     posProvider?: string;
+    // 2026-12-18 (RW-1, was posStoreRef): the outlet's merchant ID at the brand's POS. Create: required when the
+    // brand's provider requires one. PATCH: omitted = unchanged.
+    // 2026-12-19 (U1): the partner app sends it on create only; it is never edited afterwards.
+    posMerchantId?: string;
     fssaiLicenseImage: string;
     fssaiNumber: string;
     fssaiExpiryDate: string; // yyyy-MM-dd

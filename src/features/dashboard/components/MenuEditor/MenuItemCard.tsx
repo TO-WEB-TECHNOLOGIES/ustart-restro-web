@@ -1,6 +1,8 @@
 import { motion } from "framer-motion";
 import { useState } from "react";
 import { useLocation } from "react-router-dom";
+import { useAuth } from "@/context/AuthContext";
+import { useMenuCanEdit } from "../../hooks/usePosMenu";
 import {
   Tag,
   Image as ImageIcon,
@@ -96,9 +98,13 @@ export const MenuItemCard = ({ item }: MenuItemCardProps) => {
   /**
    * Toggles the food type of the item for testing purposes.
    */
+  // 2026-12-05: outlet managers change availability only - the food type marker doesn't cycle for them.
+  const { user } = useAuth();
+  // 2026-12-12 (M56): a POS-managed menu is view-only - no type cycling, no edit / block / delete buttons.
+  const { posManaged } = useMenuCanEdit();
   const handleToggleType = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (selectedCategoryId === null) return;
+    if (selectedCategoryId === null || user?.restroId || posManaged) return;
     const types: FoodType[] = ["VEG", "CONTAINS_EGG", "NON_VEG"];
     const currentIndex = types.indexOf(item.foodType);
     const nextType = types[(currentIndex + 1) % types.length];
@@ -227,6 +233,7 @@ export const MenuItemCard = ({ item }: MenuItemCardProps) => {
               {activeTab === "edit" && (
                 <div className="flex items-center gap-2">
                   <AvailabilityBadge item={item} />
+                  {!posManaged && (
                   <div className="flex items-center gap-1">
                     <button
                       onClick={() => setIsDetailsModalOpen(true)}
@@ -265,6 +272,7 @@ export const MenuItemCard = ({ item }: MenuItemCardProps) => {
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
+                  )}
                 </div>
               )}
 

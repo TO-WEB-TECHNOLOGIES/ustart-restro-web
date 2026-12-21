@@ -116,6 +116,11 @@ export const AboutRestaurant = () => {
           companyName: restaurantInfo.companyName || undefined,
           usesPos: restaurantInfo.usesPos,
           posProvider: restaurantInfo.usesPos ? restaurantInfo.posProvider : undefined,
+          // 2026-12-12: the single outlet's POS id (RestaurantInfo clears it when it doesn't apply). On an
+          // edit it's sent only when changed (diff below), so omitting = keep.
+          // 2026-12-18 (review RW-1): the merchant ID; the POS's restaurant ID (posStoreRef) is never sent.
+          posMerchantId: restaurantInfo.hasMultipleBranches || !restaurantInfo.usesPos
+            ? undefined : restaurantInfo.posMerchantId?.trim() || undefined,
           // No Restaurant is created at onboarding time for a multi-branch brand - nothing to
           // send here then (see RestaurantOnboardingServiceImpl.completeOnboarding).
           restaurantAddress: restaurantInfo.hasMultipleBranches ? undefined : restaurantInfo.restaurantAddress,

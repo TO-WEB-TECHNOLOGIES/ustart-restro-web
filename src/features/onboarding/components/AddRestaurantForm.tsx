@@ -15,9 +15,17 @@ import { ManagerDetails } from "./common/ManagerDetails";
 import { CroppedImageUpload } from "./common/CroppedImageUpload";
 import { DocumentFileBox } from "./common/DocumentFileBox";
 import { SameAsBrandCheckbox } from "./common/SameAsBrandCheckbox";
+import { PosMerchantIdField } from "./common/PosMerchantIdField";
+import { OutletPosReadOnly } from "./common/OutletPosReadOnly";
+import {
+  findPosProvider,
+  isPosMerchantIdInvalidError,
+  posMerchantIdLabel,
+  POS_MERCHANT_ID_REQUIRED_KEY,
+} from "../utils/posMerchantId";
+import { useBrandDetail } from "@/features/dashboard/hooks/useOutletInfo";
 import ReactSelect from "react-select";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import CreatableSelect from "react-select/creatable";
 import {
   Loader2,
   ArrowRight,
@@ -223,12 +231,21 @@ export const AddRestaurantForm = ({
   const brandPan = brandData?.restaurantInfo?.panNumber || "";
   const brandCuisineIds = brandData?.aboutRestaurant?.cuisines ?? [];
 
-  const posProviderOptions = useMemo(() => {
-    return (posProviderData?.content || []).map((p) => ({
-      value: p.posProviderName,
-      label: p.posProviderName,
-    }));
-  }, [posProviderData]);
+  // 2026-12-12: the outlet's POS id follows the BRAND's provider (decided at onboarding, not
+  // per outlet): create reads it from GET /api/v1/brands, edit from the outlet detail. Shown only
+  // when that provider requires an id; on edit it's required only once one is saved, so outlets
+  // without one (e.g. after a Change POS) aren't blocked from other edits.
+  // 2026-12-18 (review RW-1/RW-2, user decisions 1-2): the field is the outlet's merchant ID (posMerchantId,
+  // label = merchantIdLabel); the POS's restaurant ID is never asked for or sent. Read-only once UStart has set
+  // the outlet up: known for an ACTIVE POS outlet, otherwise learnt from a 409 POS_MERCHANT_ID_LOCKED on save.
+  // 2026-12-19 (user decision U1): entered once, at create; in edit mode it is plain read-only text, never sent.
+  const { data: brandDetail } = useBrandDetail(!isEditMode);
+  const brandPosProvider = findPosProvider(posProviderData?.content, {
+    id: isEditMode ? initialData?.posProviderId : brandDetail?.posProviderId,
+  });
+  const showPosMerchantId = !!brandPosProvider?.requiresOutletRef;
+  const posMerchantIdRequired = showPosMerchantId && !isEditMode;
+  const posMerchantIdFieldLabel = posMerchantIdLabel(brandPosProvider, t);
 
   const savedData = useMemo(() => {
     if (isEditMode) return null; // Don't use session storage in edit mode
@@ -262,6 +279,7 @@ export const AddRestaurantForm = ({
       location: initialData.coordinates || "",
       usesPos: initialData.usesPos ?? false,
       posProvider: initialData.posProvider || "",
+      posMerchantId: initialData.posMerchantId || "",
       hasOwnDeliveryPartners: initialData.doHaveDeliveryPartners ?? false,
       deliveryBy: initialData.isDeliveryViaUSTART ? "USTART" : "OWN",
       servingOptions:
@@ -320,6 +338,7 @@ export const AddRestaurantForm = ({
     control,
     formState: { errors, isDirty },
     setValue,
+    setError,
   } = useForm<AddRestaurantValues>({
     resolver: zodResolver(addRestaurantSchema),
     mode: "onChange",
@@ -366,6 +385,11 @@ export const AddRestaurantForm = ({
           },
         },
   });
+
+  // 2026-12-12: UI-only flag read by the schema's POS id rule (provider data loads async).
+  useEffect(() => {
+    setValue("posMerchantIdRequired", posMerchantIdRequired);
+  }, [posMerchantIdRequired, setValue]);
 
   // Notify parent of dirty state changes
   useEffect(() => {
@@ -506,8 +530,14 @@ export const AddRestaurantForm = ({
               }
             : undefined,
         gstNumber: data.gstNumber,
-        usesPos: data.usesPos,
-        posProvider: data.usesPos ? data.posProvider : undefined,
+        // 2026-12-13 (D3): usesPos / posProvider are no longer sent - the backend copies the brand's POS on create
+        // and ignores them on edit (POS is brand-level).
+        // 2026-12-12: create sends it when asked for; edit only when changed (omitted = keep).
+        // 2026-12-18 (RW-1): the merchant ID. 2026-12-19 (U1): sent on create only, never on edit.
+        posMerchantId:
+          showPosMerchantId && !isEditMode && !!(data.posMerchantId ?? "").trim()
+            ? (data.posMerchantId ?? "").trim()
+            : undefined,
         fssaiLicenseImage: fssaiKey,
         fssaiNumber: data.fssaiNumber,
         fssaiExpiryDate: data.fssaiExpiryDate,
@@ -579,6 +609,11 @@ export const AddRestaurantForm = ({
           : t("onboarding.restaurant.complete.saveSuccess"),
       );
     } catch (error: any) {
+      // 2026-12-18 (RW-1): a merchant ID the backend rejects goes on the field itself (create only since U1).
+      if (showPosMerchantId && isPosMerchantIdInvalidError(error)) {
+        setError("posMerchantId", { type: "server", message: POS_MERCHANT_ID_REQUIRED_KEY });
+        return;
+      }
       const errorMsg =
         error.response?.data?.message ||
         t("onboarding.restaurant.complete.saveError");
@@ -1327,50 +1362,35 @@ export const AddRestaurantForm = ({
                     />
                   </div>
 
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between p-4 rounded-2xl bg-white border border-slate-100 shadow-sm transition-all hover:border-slate-200">
-                      <Label className="text-base font-bold">
-                        {t("onboarding.restaurant.form.posQuestion")}
-                      </Label>
-                      <Controller
-                        control={control}
-                        name="usesPos"
-                        render={({ field }) => (
-                          <Switch
-                            checked={field.value}
-                            onCheckedChange={(checked) => {
-                              field.onChange(checked);
-                              if (!checked) setValue("posProvider", "");
-                            }}
-                          />
-                        )}
-                      />
-                    </div>
-                    {watch("usesPos") && (
-                      <div className="space-y-1 animate-in fade-in slide-in-from-top-2 duration-300">
-                        <Controller
-                          control={control}
-                          name="posProvider"
-                          render={({ field }) => (
-                            <CreatableSelect
-                              options={posProviderOptions}
-                              value={field.value ? { value: field.value, label: field.value } : null}
-                              onChange={(opt) => field.onChange(opt?.value || "")}
-                              placeholder={t("onboarding.restaurant.form.posProviderPlaceholder")}
-                              formatCreateLabel={(input) => `${t("onboarding.restaurant.form.posCreateOptionLabel")} "${input}"`}
-                              isClearable
-                              menuPortalTarget={document.body}
-                              className="react-select-container"
-                              classNamePrefix="react-select"
-                            />
-                          )}
-                        />
-                        {errors.posProvider && (
-                          <p className="text-red-500 text-xs pl-1">{errors.posProvider.message}</p>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                  {/* 2026-12-12 (Change POS): a new outlet takes the brand's POS (the backend copies it on
+                      create), so the POS row is shown only when editing an existing outlet.
+                      2026-12-13 (D3): read-only there too - the brand's POS changes only from Brand Details →
+                      Change POS; the outlet's merchant ID below stays editable until UStart locks it (2026-12-18). */}
+                  {isEditMode && (
+                    <OutletPosReadOnly usesPos={initialData?.usesPos} posProvider={initialData?.posProvider} />
+                  )}
+
+                  {/* 2026-12-19 (U1): editable on create only; an existing outlet shows it as plain text. */}
+                  {showPosMerchantId && !isEditMode && (
+                    <PosMerchantIdField
+                      id="outlet-pos-merchant-id"
+                      label={posMerchantIdFieldLabel}
+                      required={posMerchantIdRequired}
+                      errorKey={errors.posMerchantId?.message}
+                      labelClassName="text-xs font-bold uppercase tracking-widest pl-1 dark:text-slate-300"
+                      inputClassName="h-auto px-3 py-2.5 text-base text-gray-900 bg-white rounded-xl border-gray-200 focus-visible:ring-1 focus-visible:ring-[#FF9F43] focus-visible:ring-offset-0 focus-visible:border-[#FF9F43]"
+                      {...register("posMerchantId")}
+                    />
+                  )}
+                  {showPosMerchantId && isEditMode && !!initialData?.posMerchantId && (
+                    <PosMerchantIdField
+                      id="outlet-pos-merchant-id"
+                      label={posMerchantIdFieldLabel}
+                      value={initialData.posMerchantId}
+                      readOnly
+                      labelClassName="text-xs font-bold uppercase tracking-widest pl-1 dark:text-slate-300"
+                    />
+                  )}
 
                   {/* 2026-11-12: shared document box - thumbnail (click to enlarge) for an image,
                       clean name + View for a PDF, Change to replace. */}

@@ -32,7 +32,8 @@ export const PeopleSection = ({ scope }: { scope: PeopleScope }) => {
   const people = usePeople(scope);
   const [target, setTarget] = useState<PersonTarget | null>(null);
   const canManageManagers = !user?.restroId;
-  const canAddPoc = scope.kind === "outlet" || canManageManagers;
+  // 2026-12-05 (user request): outlet managers view their outlet's people only (was: could add outlet contacts).
+  const canAddPoc = canManageManagers;
   const managers = people.data?.managers ?? [];
   const activeManagers = managers.filter((m) => m.isActive).length;
   const saveManager = useSaveManager(scope);

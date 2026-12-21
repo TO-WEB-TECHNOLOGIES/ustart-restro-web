@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { RestroDay } from '@/types/restaurantTypes';
 import { validateScheduleDays } from './utils/scheduleValidation';
+import { isPosMerchantIdMissing, POS_MERCHANT_ID_REQUIRED_KEY } from './utils/posMerchantId';
 
 export const personalInfoSchema = z.object({
     fullName: z.string().min(3, 'Full Name is required'),
@@ -109,6 +110,10 @@ export const restaurantInfoSchema = z.object({
     hasMultipleBranches: z.boolean(),
     usesPos: z.boolean(),
     posProvider: z.string().optional(),
+    // 2026-12-18 (RW-1, was posStoreRef): the single outlet's merchant ID. posMerchantIdRequired is UI-only (set by
+    // RestaurantInfo from the provider data, stripped before saving) - see utils/posMerchantId.ts.
+    posMerchantId: z.string().optional(),
+    posMerchantIdRequired: z.boolean().optional(),
     registeredAddress: z.object({
         line1: z.string().trim().min(1, 'Address line 1 is required'),
         line2: z.string().trim().min(1, 'Address line 2 is required'),
@@ -128,7 +133,13 @@ export const restaurantInfoSchema = z.object({
     }
 
     if (data.usesPos && !data.posProvider?.trim()) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Select a POS provider', path: ['posProvider'] });
+        // 2026-12-18 (review RW-14): an i18n key (RestaurantInfo renders it with t()), was hardcoded English.
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'dashboard.outletInfo.brand.pos.providerRequired', path: ['posProvider'] });
+    }
+
+    // 2026-12-12: message is an i18n key, rendered with the provider's label by PosMerchantIdField.
+    if (isPosMerchantIdMissing(data)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: POS_MERCHANT_ID_REQUIRED_KEY, path: ['posMerchantId'] });
     }
 });
 

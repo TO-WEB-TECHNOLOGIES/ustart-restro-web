@@ -7,7 +7,7 @@ import { useMenuStore } from "../../store/useMenuStore";
 import { useRestaurantStore } from "../../store/useRestaurantStore";
 import { ALL_LOCATIONS_ID } from "@/types/storeTypes";
 import { getVariants } from "../../store/menuItemLookup";
-import { useAuth } from "@/context/AuthContext";
+import { useMenuCanEdit } from "../../hooks/usePosMenu";
 import { CustomizationPanel } from "./CustomizationPanel";
 import { VariantCardActions } from "./VariantCardActions";
 
@@ -35,14 +35,14 @@ export const VariantRow = ({ parent }: VariantRowProps) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
-  const { user } = useAuth();
   const updatedItems = useMenuStore((state) => state.updatedItems);
   // Row whose customizations the side panel is showing (null = closed).
   const [customizeRowId, setCustomizeRowId] = useState<number | null>(null);
 
   // Outlet-level users (restroId claim) can only change availability, so they can look at the
   // variants but not add or edit them.
-  const canEdit = !user?.restroId;
+  // 2026-12-12 (M56): POS-managed menus are view-only too (useMenuCanEdit).
+  const { canEdit } = useMenuCanEdit();
   // 2026-11-11: prices are per outlet; under "All Locations" in the dashboard there's no single
   // price to show (onboarding has no outlet picker and keeps the brand-wide price).
   const selectedAddressId = useRestaurantStore((state) => state.selectedAddressId);

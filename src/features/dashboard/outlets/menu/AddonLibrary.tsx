@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Loader2, Menu, PanelLeftClose, PanelLeftOpen, Puzzle } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useAddonGroups } from "../../hooks/useAddonLibrary";
 import { AddonGroupSidebar } from "../../components/AddonLibrary/AddonGroupSidebar";
 import { AddonList } from "../../components/AddonLibrary/AddonList";
 import { useAddonLibraryPaths } from "../../components/AddonLibrary/paths";
+import { usePosMenu } from "../../hooks/usePosMenu";
 
 /**
  * 2026-10-27: the brand's add-on library (/dashboard/menu/addons, and during onboarding
@@ -30,6 +31,11 @@ export const AddonLibrary = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const { data: groups = [], isLoading, isError } = useAddonGroups();
+  // 2026-12-12 (backend M56 review fix): a POS-managed menu's add-ons come from the POS - no library to manage (the
+  // sidebar link was already hidden; this closes the direct URL). The backend refuses add-on writes for it anyway.
+  // 2026-12-18 (review RW-7): fail closed - the library shows the loader until the POS status is known, and a failed
+  // status call goes back to the menu page (which shows the error with a retry) instead of opening the library.
+  const { posManaged, statusKnown: posStatusKnown, statusError: posStatusError } = usePosMenu();
 
   const requested = Number(searchParams.get("group"));
   // Fall back to the first group when none (or a deleted one) is in the URL.
@@ -38,7 +44,9 @@ export const AddonLibrary = () => {
   const select = (groupId: number | null) =>
     setSearchParams(groupId === null ? {} : { group: String(groupId) }, { replace: true });
 
-  if (isLoading) {
+  if (posManaged || posStatusError) return <Navigate to={menu} replace />;
+
+  if (isLoading || !posStatusKnown) {
     return (
       <div className={`flex flex-col items-center justify-center ${pageHeight} bg-slate-50 dark:bg-slate-950`}>
         <Loader2 className="w-10 h-10 animate-spin text-[var(--color-primary-blue)] mb-4" />

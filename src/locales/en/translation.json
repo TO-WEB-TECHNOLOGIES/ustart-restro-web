@@ -261,6 +261,7 @@
         "posOptionDashboardSubtext": "Manage orders directly from the USTART app - no extra hardware needed.",
         "posOptionPosLabel": "POS Service",
         "posOptionPosSubtext": "Route orders into your existing point-of-sale system.",
+        "posMerchantIdRequired": "{{label}} is required",
         "addressLabels": {
           "line1": "Shop No./ Floor/ Building",
           "line2": "2nd Line Address",
@@ -395,6 +396,17 @@
         "saveSuccess": "Onboarding completed successfully!",
         "saveError": "Failed to complete onboarding",
         "moveToMenu": "Move to Menu",
+        "activateBrand": "Activate Brand",
+        "posActivation": {
+          "title": "We're setting up your restaurant",
+          "steps": {
+            "contactUstart": "Contact UStart.",
+            "replyEmail": "Reply to the approval email you receive.",
+            "allowDays": "Allow up to 3 working days."
+          },
+          "wait": "We'll activate it once it's ready.",
+          "ok": "OK"
+        },
         "loadingRestaurants": "Fetching your restaurants...",
         "error": {
           "noRestaurants": "Please add at least one restaurant to proceed",
@@ -1403,6 +1415,23 @@
         "confirmText": "All {{count}} outlets will be offline and won't take orders until USTART approves the changes.",
         "confirm": "Save and send",
         "keepEditing": "Keep editing",
+        "pos": {
+          "field": "POS",
+          "noPos": "No POS",
+          "change": "Change POS",
+          "title": "Change POS",
+          "usesPos": "Uses POS",
+          "yes": "Yes",
+          "no": "No",
+          "provider": "POS provider",
+          "providerRequired": "Choose a POS provider",
+          "cancel": "Cancel",
+          "save": "Save",
+          "saved": "POS saved",
+          "failed": "Couldn't save the POS",
+          "loadFailed": "Couldn't load the POS details",
+          "linkAfterApproval": "UStart will link each outlet with the POS after approval."
+        },
         "fields": {
           "brandName": "Brand name",
           "companyName": "Company name",
@@ -1491,7 +1520,8 @@
         "deliveryUstart": "USTART riders",
         "deliveryOwn": "Own delivery",
         "pos": "POS",
-        "noPos": "No POS"
+        "noPos": "No POS",
+        "posMerchantId": "POS merchant ID"
       },
       "commission": {
         "plan": "Plan",
@@ -1866,6 +1896,8 @@
         "newCustomer": "NEW CUSTOMER",
         "mobile": "MOBILE",
         "new": "NEW",
+        "posSent": "SENT TO POS",
+        "posFailed": "POS FAILED",
         "justNow": "Just now",
         "minsAgo": "{{count}} mins ago",
         "instructions": "RESTAURANT INSTRUCTIONS",
@@ -2007,6 +2039,18 @@
       "status": "Simmering... 80%"
     },
     "menuEditor": {
+      "pos": {
+        "synced": "Synced {{time}}",
+        "notSynced": "Not synced yet",
+        "hiddenUntilSync": "This outlet is hidden from customers until its menu syncs.",
+        "syncing": "Syncing…",
+        "failed": "Sync failed",
+        "sync": "Sync",
+        "syncTitle": "Sync menu",
+        "syncHint": "Press the menu sync button in your POS portal.",
+        "reloadStatus": "Reload status",
+        "selectOutlet": "Select an outlet to view its menu"
+      },
       "customizations": {
         "addOns": {
           "title": "Add-ons",

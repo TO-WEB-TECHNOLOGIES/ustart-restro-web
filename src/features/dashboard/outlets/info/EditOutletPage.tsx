@@ -40,7 +40,8 @@ export const EditOutletPage = () => {
   }, []);
 
   const outlet = detail.data;
-  if (outlet?.isSetupLocked) return <Navigate to={detailPath} replace />;
+  // 2026-12-05: outlet managers can't edit outlet details (view only), same as a setup-locked outlet.
+  if (user?.restroId || outlet?.isSetupLocked) return <Navigate to={detailPath} replace />;
 
   const confirmBeforeSave = outlet && !NO_STATUS_CHANGE.includes(outlet.status)
     ? () => new Promise<boolean>((resolve) => setConfirming(() => resolve))

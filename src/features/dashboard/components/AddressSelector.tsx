@@ -57,12 +57,17 @@ export const AddressSelector = () => {
         };
     }, []);
 
-    // Auto-select "All Locations" if no selection matches and addresses exist
+    // Auto-select "All Locations" if no selection matches and addresses exist.
+    // 2026-12-05: an outlet manager (token with restroId) is always on their own outlet - never "All Locations".
     useEffect(() => {
+        if (user?.restroId) {
+            if (selectedAddressId !== user.restroId) setSelectedAddressId(user.restroId);
+            return;
+        }
         if (!selectedAddressId && addresses.length > 0) {
             setSelectedAddressId(ALL_LOCATIONS_ID);
         }
-    }, [addresses, selectedAddressId, setSelectedAddressId]);
+    }, [addresses, selectedAddressId, setSelectedAddressId, user?.restroId]);
 
     const handleSelect = (id: string) => {
         setSelectedAddressId(id);
@@ -130,7 +135,7 @@ export const AddressSelector = () => {
 
                     <div className="max-h-[300px] overflow-y-auto">
                         {/* All Locations Option - Only if not searching or if search matches */}
-                        {(!query || t('dashboard.allLocations', 'All Locations').toLowerCase().includes(query.toLowerCase())) && (
+                        {!user?.restroId && (!query || t('dashboard.allLocations', 'All Locations').toLowerCase().includes(query.toLowerCase())) && (
                             <>
                                 <button
                                     onClick={() => handleSelect(ALL_LOCATIONS_ID)}

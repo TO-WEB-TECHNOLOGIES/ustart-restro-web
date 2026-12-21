@@ -5,6 +5,9 @@ import { motion } from 'framer-motion';
 import { Sparkles, Loader2, RotateCcw, AlertTriangle } from 'lucide-react';
 import { useMenu } from '../../hooks/useMenu';
 import { Modal } from '../../../../components/ui/modal';
+import { useAuth } from '@/context/AuthContext';
+import { usePosMenu } from '../../hooks/usePosMenu';
+import { PosMenuSyncLine } from './PosMenuSyncLine';
 
 /** Possible navigation tabs for the menu editor section */
 const TABS = [
@@ -25,6 +28,15 @@ export const MenuTabs = () => {
     const navigate = useNavigate();
     const { submitChanges, revertChanges, isDirty, isSubmitting } = useMenu();
     const [showRevertModal, setShowRevertModal] = useState(false);
+    // 2026-12-05: outlet managers get the Stock tab only and no review / submit (stock saves directly).
+    const { user } = useAuth();
+    const isOutletManager = Boolean(user?.restroId);
+    // 2026-12-12 (M56): a POS-managed menu is view-only - one tab (the menu itself), and the sync line in place of
+    // review / submit. Stock, taxes and charges come from the POS.
+    const { posManaged } = usePosMenu();
+    const tabs = posManaged
+        ? TABS.filter((tab) => tab.path === 'edit')
+        : isOutletManager ? TABS.filter((tab) => tab.path === 'stock') : TABS;
 
     const handleRevertClick = () => {
         setShowRevertModal(true);
@@ -39,7 +51,7 @@ export const MenuTabs = () => {
         <>
             <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 md:px-8 flex items-center justify-between shrink-0 overflow-x-auto no-scrollbar">
                 <div className="flex gap-4 md:gap-8 min-w-max">
-                    {TABS.map((tab) => {
+                    {tabs.map((tab) => {
                         const isActive = location.pathname.endsWith(`/${tab.path}`);
 
                         return (
@@ -64,6 +76,9 @@ export const MenuTabs = () => {
                     })}
                 </div>
 
+                {posManaged && <PosMenuSyncLine />}
+
+                {!isOutletManager && !posManaged && (
                 <div className="flex items-center gap-2 md:gap-6 ml-4 shrink-0 py-2">
                     {/* Utility button for change awareness - only shown when there are unsaved changes */}
                     {isDirty && (
@@ -101,6 +116,7 @@ export const MenuTabs = () => {
                         </span>
                     </button>
                 </div>
+                )}
             </div>
 
             {/* Revert Confirmation Modal */}

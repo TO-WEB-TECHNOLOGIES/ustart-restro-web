@@ -1,5 +1,5 @@
 import { api } from '@/api/axios';
-import type { OnboardingData } from '../../../types/onboardingTypes';
+import type { OnboardingData, PosOnboarding } from '../../../types/onboardingTypes';
 
 export interface InitiateOnboardingResponse {
     fssaiDocument: string;
@@ -13,6 +13,11 @@ export interface InitiateOnboardingResponse {
 
 export interface CompleteOnboardingResponse {
     accessToken: string;
+    // 2026-12-18 (decision 4, brand-activation.md "POS brands"): POST /brands/activate for a brand whose POS maps
+    // outlets activates nothing - status "pending" + WAITING_FOR_ACTIVATION while UStart sets it up, "success" +
+    // ACTIVE once UStart has activated it. Absent for other brands (old behaviour: activated).
+    status?: string;
+    posOnboarding?: PosOnboarding | null;
 }
 
 export const onboardingService = {
@@ -59,6 +64,7 @@ export const onboardingService = {
     /**
      * Go live: moves the approved brand (APPROVED_BUT_MENU_PENDING) and its outlets to ACTIVE,
      * once the menu is set up. POST /api/v1/brands/activate.
+     * 2026-12-18: not for POS brands - UStart activates those; see CompleteOnboardingResponse.posOnboarding.
      * 2026-10-19: added for the menu step's "Finish & Complete", which wrongly called
      * completeOnboarding() above - that's the one-time registration step and is rejected once
      * an application exists ("Onboarding has already been completed for this account").

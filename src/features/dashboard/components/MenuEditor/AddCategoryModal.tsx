@@ -6,6 +6,7 @@ import { RequiredMark } from '@/components/ui/required-mark';
 import { useMenu } from '../../hooks/useMenu';
 import { type Category } from '../../../../types/menuTypes';
 import { categorySchema } from '../../validations/menuSchemas';
+import { getErrorMessage } from '@/utils/error';
 
 interface AddCategoryModalProps {
     isOpen: boolean;
@@ -79,18 +80,27 @@ export const AddCategoryModal: React.FC<AddCategoryModalProps> = ({ isOpen, onCl
                 onClose();
                 return;
             }
+        }
 
-            await updateCategory(category.id, {
-                name: name.trim(),
-                description: description.trim() || undefined,
-                parentCategoryId: parentCategoryId
-            });
-        } else {
-            await addCategory({
-                name: name.trim(),
-                description: description.trim() || undefined,
-                parentCategoryId: parentCategoryId
-            });
+        // 2026-12-05: a failed save (e.g. 409 "A category with this name already exists.") shows the
+        // server's message under the name field and keeps the modal open, instead of closing silently.
+        try {
+            if (isEditMode && category) {
+                await updateCategory(category.id, {
+                    name: name.trim(),
+                    description: description.trim() || undefined,
+                    parentCategoryId: parentCategoryId
+                });
+            } else {
+                await addCategory({
+                    name: name.trim(),
+                    description: description.trim() || undefined,
+                    parentCategoryId: parentCategoryId
+                });
+            }
+        } catch (error) {
+            setErrors({ name: getErrorMessage(error, t('dashboard.menuEditor.submitFailed')) });
+            return;
         }
 
         onClose();

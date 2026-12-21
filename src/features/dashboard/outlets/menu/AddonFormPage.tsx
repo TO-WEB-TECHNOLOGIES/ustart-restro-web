@@ -22,6 +22,7 @@ import {
   TAG_LABELS,
 } from "../../components/MenuEditor/menuLabels";
 import { useAddonLibraryPaths } from "../../components/AddonLibrary/paths";
+import { usePosMenu } from "../../hooks/usePosMenu";
 import {
   CardLabel,
   ChipGroup,
@@ -66,7 +67,11 @@ export const AddonFormPage = () => {
   const { data: loaded, isLoading: isLoadingAddon, isError: loadFailed } = useAddon(editId);
   const { save } = useAddonMutations();
   // Dashboard or onboarding (upload-menu) copy of the library - see paths.ts.
-  const { library, pageHeight } = useAddonLibraryPaths();
+  const { library, menu, pageHeight } = useAddonLibraryPaths();
+  // 2026-12-12 (backend M56 review fix): no add-on form for a POS-managed menu (see AddonLibrary).
+  // 2026-12-18 (review RW-7): fail closed - a failed status call goes back to the menu, and Save stays disabled until
+  // the status is known.
+  const { posManaged, statusKnown: posStatusKnown, statusError: posStatusError } = usePosMenu();
 
   const [values, setValues] = useState<AddonFormValues>(emptyAddonFormValues(groupParam));
   const [previewUrl, setPreviewUrl] = useState<string | undefined>();
@@ -92,6 +97,7 @@ export const AddonFormPage = () => {
     }
   }, [editId, groups, values.addOnCategoryId]);
 
+  if (posManaged || posStatusError) return <Navigate to={menu} replace />;
   if (user?.restroId) return <Navigate to={library} replace />;
 
   const set = (patch: Partial<AddonFormValues>) => setValues((v) => ({ ...v, ...patch }));
@@ -178,7 +184,7 @@ export const AddonFormPage = () => {
             <button
               type="button"
               onClick={handleSave}
-              disabled={isBusy || blocked}
+              disabled={isBusy || blocked || !posStatusKnown}
               className="bg-[var(--color-primary-blue)] text-white px-6 md:px-8 py-2 md:py-3 rounded-full font-bold text-sm hover:opacity-90 transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <span>{t("dashboard.addonLibrary.save")}</span>

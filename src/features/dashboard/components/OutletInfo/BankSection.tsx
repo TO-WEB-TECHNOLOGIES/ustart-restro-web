@@ -103,7 +103,7 @@ export const BankSection = ({ scope, isActive, canEdit = true }: BankSectionProp
                     </span>
                   )}
                 </div>
-                {account.editable && (
+                {account.editable && canEdit && (
                   <button
                     type="button"
                     onClick={() => setDialog({ type: account.accountType, account })}

@@ -1,5 +1,6 @@
 import { api } from '@/api/axios';
 import type { RestroDay } from '@/types/restaurantTypes';
+import type { PosOnboarding } from '@/types/onboardingTypes';
 
 /**
  * 2026-11-12: Outlet Info page - outlet details, points of contact, bank accounts and the brand's
@@ -40,6 +41,12 @@ export interface OutletDetail {
     doHaveDeliveryPartners?: boolean;
     usesPos?: boolean;
     posProvider?: string;
+    // 2026-12-12: the brand's listed provider (decides whether the edit form asks for the id). Absent when unset.
+    // 2026-12-18 (RW-1): posStoreRef (the POS's restaurant ID) is no longer returned to partners; the outlet's
+    // merchant ID and its go-live state are (contract: restaurant-detail.md).
+    posProviderId?: number;
+    posMerchantId?: string;
+    posOnboarding?: PosOnboarding | null;
     minOrderValue?: number;
     maxOrderValue?: number;
     minCodValue?: number;
@@ -196,6 +203,41 @@ export interface BrandDetail {
     outletCount?: number;
     /** 2026-11-14: timings entered at onboarding (7 days); absent when none saved. */
     operatingHours?: RestroDay[];
+    /** 2026-12-12: the brand's listed POS provider; the add-outlet form asks for a POS store id when it requires one. */
+    posProviderId?: number;
+    /** 2026-12-12 (Change POS): the brand's POS answer, shown in Brand Details; posProvider absent for no POS. */
+    usesPos?: boolean;
+    posProvider?: string;
+    /** 2026-12-18 (decision 3): the brand's POS go-live state; drives the onboarding wait (CompleteSetup). */
+    posOnboarding?: PosOnboarding | null;
+}
+
+/**
+ * 2026-12-12 (Change POS): GET/PUT /api/v1/brands/pos (contract: ustart-backend
+ * docs/integration-docs/brand-pos.md). Every non-deleted outlet is listed.
+ * 2026-12-18 (RW-10, decision 9): outlet ids (posStoreRef) are never returned to partners, and a partner PUT with
+ * one is 400 POS_STORE_REF_NOT_ALLOWED. 2026-12-19 (Q1): `outlets` carries merchant IDs (posMerchantId) only, and is
+ * sent only when switching to an outlet-mapping provider.
+ */
+export interface BrandPos {
+    brandId: string;
+    usesPos: boolean;
+    posProvider?: string;
+    posProviderId?: number;
+    requiresOutletRef: boolean;
+    outletRefLabel?: string;
+    brandStatus?: RestaurantStatus;
+    /** PUT only: the brand or an outlet now waits for approval because of this save. */
+    sentForApproval?: boolean;
+    outlets: { restroId: string; restroName: string; status?: RestaurantStatus }[];
+}
+
+/** One of posProviderId (listed) / posProviderName (custom) when usesPos. 2026-12-19 (Q1): `outlets` = merchant IDs, only when switching to an outlet-mapping provider (else omitted). */
+export interface BrandPosUpdate {
+    usesPos: boolean;
+    posProviderId?: number;
+    posProviderName?: string;
+    outlets?: { restroId: string; posMerchantId: string }[];
 }
 
 /** Only changed fields are sent; images as S3 keys from the multimedia upload. */
@@ -294,4 +336,9 @@ export const outletInfoApi = {
 
     updateBrand: async (update: BrandUpdate): Promise<BrandDetail> =>
         (await api.patch<{ brand: BrandDetail }>('/api/v1/brands', update)).data.brand,
+
+    // 2026-12-12 (Change POS): brand-level logins only; the provider and every outlet id save together.
+    getBrandPos: async (): Promise<BrandPos> => (await api.get<BrandPos>('/api/v1/brands/pos')).data,
+    updateBrandPos: async (update: BrandPosUpdate): Promise<BrandPos> =>
+        (await api.put<BrandPos>('/api/v1/brands/pos', update)).data,
 };

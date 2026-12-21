@@ -46,6 +46,8 @@ export interface RestroOrderDto {
     logs: { track: 'ORDER' | 'RESTRO' | 'LOGISTICS'; status: number; comment: string | null; at: string }[];
     cancellationReason: string | null;
     updatedAt: string;
+    /** 2026-12-12 (backend M57): POS push status; null = not a POS order. */
+    posPush: 'SENT' | 'FAILED' | 'PENDING' | null;
 }
 
 /** Backend order status codes (orders.status). */
@@ -158,4 +160,5 @@ export const toOrder = (dto: RestroOrderDto): Order => ({
     } : undefined,
     discountAmount: dto.discountAmount ?? undefined,
     discountCoupon: dto.discountCoupon ?? undefined,
+    posPush: dto.posPush ?? undefined,
 });
