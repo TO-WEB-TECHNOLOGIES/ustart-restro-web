@@ -119,8 +119,8 @@ export const BogoEditor = ({ restroId, server, title, subtitle }: BogoEditorProp
   );
 
   return (
-    <OfferMenuPageShell title={title} subtitle={subtitle} needsOutlet={false} banner={banner} footer={footer}>
-      {(categories) => <BogoTree categories={categories} draft={draft} saved={savedDraft} onChange={setDraft} />}
+    <OfferMenuPageShell title={title} subtitle={subtitle} needsOutlet={false} menuRestroId={restroId} banner={banner} footer={footer}>
+      {(categories) => <BogoTree restroId={restroId} categories={categories} draft={draft} saved={savedDraft} onChange={setDraft} />}
     </OfferMenuPageShell>
   );
 };
@@ -133,7 +133,8 @@ const summary = (t: TFunction, k: string, draft: BogoDraft) => {
 };
 
 /** The category tree with BOGO checkboxes; split out so the tree indexes are computed per menu. */
-const BogoTree = ({ categories, draft, saved, onChange }: {
+const BogoTree = ({ restroId, categories, draft, saved, onChange }: {
+  restroId: string;
   categories: Category[];
   draft: BogoDraft;
   saved: BogoDraft;
@@ -167,6 +168,7 @@ const BogoTree = ({ categories, draft, saved, onChange }: {
         return (
           <BogoCategoryItems
             category={category}
+            restroId={restroId}
             coverage={(itemId) => itemCoverage(draft, itemId, chain)}
             isApplied={(itemId) => itemCoverage(saved, itemId, chain).checked}
             onToggle={(itemId, on) => onChange(toggleItem(draft, itemId, category.id, on))}

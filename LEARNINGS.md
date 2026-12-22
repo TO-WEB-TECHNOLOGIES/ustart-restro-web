@@ -1283,3 +1283,16 @@ Why: the outlet-page merchant-ID editor was removed (the ID is never editable on
 - `MenuItemList` now loads the next page when 60% of the loaded list is scrolled into view (`SCROLL_LOAD_THRESHOLD`,
   onScroll of the item panel), and keeps loading while a short page can't fill the panel. The bottom-sentinel
   IntersectionObserver was removed.
+
+### 2026-12-22 — BOGO page loads the outlet's own menu
+- POS brands have a menu per outlet and none brand-wide, so the categories call without `restroId` came back empty.
+  The BOGO page now passes the outlet for categories and dishes (`useOfferMenuCategories(restroId)`).
+- "All Locations" on the BOGO and Item Level Discount pages shows an outlet list (`OfferOutletPicker`) that sets the
+  header's selection.
+- Item Level Discount still reads the brand-wide menu: the backend refuses price edits on a POS menu (403).
+
+### 2026-12-22 — Order cards: short IDs, discount tooltip, layout
+- Partners see only the last 6 characters of an order ID (`shortOrderId`, "#JFZ0TV"); API calls, links and keys still
+  use the full ID. Order History shows and searches by the full ID (user decision).
+- The discount shows only in the "Total Bill" tooltip on every card (`TotalBill`), no longer as an item row.
+- Cards use three columns from `xl` (the sidebar takes 256px, so `md` was too narrow and the POS badge overlapped).

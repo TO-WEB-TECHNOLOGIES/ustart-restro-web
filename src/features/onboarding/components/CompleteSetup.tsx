@@ -14,6 +14,7 @@ import { AddRestaurantForm } from "./AddRestaurantForm";
 import { useOnboardingStore } from "../store/useOnboardingStore";
 import { BulkScheduleModal } from "./common/BulkScheduleModal";
 import { useErrorScrollObserver } from "../utils/errorScrollObserver";
+import { useScrollToTop } from "@/hooks/useScrollToTop";
 import { type RestroDay } from "@/types/restaurantTypes";
 import { usePosMenu } from "@/features/dashboard/hooks/usePosMenu";
 import { useBrandPosOnboarding } from "@/features/dashboard/hooks/useOutletInfo";
@@ -55,6 +56,7 @@ export const CompleteSetup = () => {
 
   // View state: 'list' is the main dashboard, 'add' is the new form
   const [view, setView] = useState<"list" | "add">("list");
+  useScrollToTop(view);
 
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
 

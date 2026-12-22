@@ -6,6 +6,7 @@ import { AlertTriangle, Clock, UtensilsCrossed, Phone, Store } from 'lucide-reac
 import type { Order } from '../../api/mockDashboard';
 import { useRestaurantStore } from '../../store/useRestaurantStore';
 import { ALL_LOCATIONS_ID } from '@/types/storeTypes';
+import { shortOrderId } from '@/utils/orderFormat';
 
 interface DelayedOrderModalProps {
     isOpen: boolean;
@@ -75,7 +76,7 @@ export const DelayedOrderModal: React.FC<DelayedOrderModalProps> = ({
                 {/* Order Summary */}
                 <div className="bg-slate-50 dark:bg-slate-900/50 rounded-xl p-4 border border-slate-100 dark:border-slate-800">
                     <div className="flex justify-between items-center mb-3">
-                        <span className="text-xl font-black text-slate-900 dark:text-white font-mono uppercase">#{order.id}</span>
+                        <span className="text-xl font-black text-slate-900 dark:text-white font-mono uppercase">{shortOrderId(order.id)}</span>
                         <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-slate-200 dark:bg-slate-800 text-[10px] font-black text-slate-700 dark:text-slate-300 uppercase">
                             <UtensilsCrossed className="w-3 h-3" />
                             <span>{t('dashboard.recentOrders.statuses.cooking')}</span>

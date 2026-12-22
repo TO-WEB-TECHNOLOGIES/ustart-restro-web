@@ -13,14 +13,15 @@ import type { Coverage } from "./bogoSelection";
  */
 interface BogoCategoryItemsProps {
   category: Category;
+  restroId: string;
   coverage: (itemId: number) => Coverage; // ticks of the unsaved selection
   isApplied: (itemId: number) => boolean; // covered by the saved BOGO
   onToggle: (itemId: number, on: boolean) => void;
 }
 
-export const BogoCategoryItems = ({ category, coverage, isApplied, onToggle }: BogoCategoryItemsProps) => {
+export const BogoCategoryItems = ({ category, restroId, coverage, isApplied, onToggle }: BogoCategoryItemsProps) => {
   const { t } = useTranslation();
-  const itemsQuery = useOfferCategoryItems(category.id);
+  const itemsQuery = useOfferCategoryItems(category.id, restroId);
   const items = itemsQuery.data?.items ?? [];
 
   const state = (

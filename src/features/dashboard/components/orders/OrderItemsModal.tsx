@@ -3,14 +3,16 @@ import { Modal } from '@/components/ui/modal';
 import { useTranslation } from 'react-i18next';
 import type { Order } from '../../api/mockDashboard';
 import { OrderItemExtras } from './OrderItemExtras';
+import { shortOrderId } from '@/utils/orderFormat';
 
 interface OrderItemsModalProps {
     isOpen: boolean;
     onClose: () => void;
     order: Order | null;
+    fullOrderId?: boolean; // Order History shows and searches by the full ID
 }
 
-export const OrderItemsModal: React.FC<OrderItemsModalProps> = ({ isOpen, onClose, order }) => {
+export const OrderItemsModal: React.FC<OrderItemsModalProps> = ({ isOpen, onClose, order, fullOrderId }) => {
     const { t } = useTranslation();
 
     if (!order) return null;
@@ -19,7 +21,7 @@ export const OrderItemsModal: React.FC<OrderItemsModalProps> = ({ isOpen, onClos
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title={`${t('dashboard.orders.card.orderId')} ${order.id}`}
+            title={`${t('dashboard.orders.card.orderId')} ${fullOrderId ? `#${order.id}` : shortOrderId(order.id)}`}
         >
             <div className="space-y-4 pt-4">
                 <div className="max-h-[60vh] overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800 scrollbar-track-transparent">

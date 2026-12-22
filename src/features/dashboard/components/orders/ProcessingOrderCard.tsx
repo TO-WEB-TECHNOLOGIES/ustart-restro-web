@@ -7,9 +7,11 @@ import { CancelOrderModal } from './CancelOrderModal';
 import { DelayedOrderModal } from './DelayedOrderModal';
 import { OrderItemExtras } from './OrderItemExtras';
 import { PosPushBadge } from './PosPushBadge';
+import { TotalBill } from './TotalBill';
 import { HelpModal } from './HelpModal';
 import { ALL_LOCATIONS_ID } from '@/types/storeTypes';
 import { ORDER_STATUS_GROUPS } from '../../store/useOrderStore';
+import { formatOrderTime, shortOrderId } from '@/utils/orderFormat';
 
 interface ProcessingOrderCardProps {
     order: Order;
@@ -20,7 +22,7 @@ interface ProcessingOrderCardProps {
 }
 
 export const ProcessingOrderCard = ({ order, onAction, onExtendTime, onCancel, onShowMore }: ProcessingOrderCardProps) => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const selectedAddressId = useRestaurantStore(state => state.selectedAddressId);
     const addresses = useRestaurantStore(state => state.addresses);
     const matchedAddress = addresses.find(addr => addr.id === order.restroId);
@@ -117,15 +119,15 @@ export const ProcessingOrderCard = ({ order, onAction, onExtendTime, onCancel, o
     const displayedItems = order.items.slice(0, 2);
 
     return (
-        <div className={`bg-white dark:bg-slate-900 rounded-2xl border ${isUrgent ? 'border-red-500 animate-urgent' : 'border-slate-100 dark:border-slate-800'} shadow-sm hover:shadow-md transition-all overflow-hidden flex flex-col md:flex-row min-h-[300px]`}>
+        <div className={`bg-white dark:bg-slate-900 rounded-2xl border ${isUrgent ? 'border-red-500 animate-urgent' : 'border-slate-100 dark:border-slate-800'} shadow-sm hover:shadow-md transition-all overflow-hidden flex flex-col xl:flex-row min-h-[300px]`}>
             {/* 1st Column: Order & Customer Info (25% width) */}
-            <div className={`w-full md:w-[25%] border-r ${isUrgent ? 'border-red-100 dark:border-red-900/30' : 'border-slate-100 dark:border-slate-800'} p-5 flex flex-col bg-slate-50/30 dark:bg-slate-800/10`}>
+            <div className={`w-full xl:w-[25%] border-b xl:border-b-0 xl:border-r ${isUrgent ? 'border-red-100 dark:border-red-900/30' : 'border-slate-100 dark:border-slate-800'} p-5 flex flex-col bg-slate-50/30 dark:bg-slate-800/10`}>
                 {/* 1.1 Top Section: Order Details */}
                 <div className="mb-4">
                     <div className="flex flex-wrap items-center gap-2 mb-3">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                             <span className="text-3xl font-black text-slate-900 dark:text-white tracking-tighter">
-                                {order.id}
+                                {shortOrderId(order.id)}
                             </span>
                             {selectedAddressId === ALL_LOCATIONS_ID && matchedAddress && (
                                 <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[9px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wide">
@@ -235,7 +237,7 @@ export const ProcessingOrderCard = ({ order, onAction, onExtendTime, onCancel, o
             </div>
 
             {/* 2nd Column: Items List (45% width) */}
-            <div className={`w-full md:w-[45%] p-5 flex flex-col border-r ${isUrgent ? 'border-red-100 dark:border-red-900/30' : 'border-slate-100 dark:border-slate-800'}`}>
+            <div className={`w-full xl:w-[45%] p-5 flex flex-col border-b xl:border-b-0 xl:border-r ${isUrgent ? 'border-red-100 dark:border-red-900/30' : 'border-slate-100 dark:border-slate-800'}`}>
                 <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300 font-bold text-xs uppercase tracking-wide">
                         <UtensilsCrossed className="w-3.5 h-3.5" />
@@ -264,8 +266,8 @@ export const ProcessingOrderCard = ({ order, onAction, onExtendTime, onCancel, o
 
                 <div className="h-[140px] space-y-3 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800 scrollbar-track-transparent pr-2">
                     {displayedItems.map((item, idx) => (
-                        <div key={idx} className="flex justify-between items-start group border-b border-slate-50 dark:border-slate-800/50 pb-2 last:border-0 last:pb-0">
-                            <div className="flex gap-3">
+                        <div key={idx} className="flex justify-between items-start gap-3 group border-b border-slate-50 dark:border-slate-800/50 pb-2 last:border-0 last:pb-0">
+                            <div className="flex gap-3 min-w-0">
                                 <div className="mt-1 flex-shrink-0">
                                     {item.itemType && (
                                         <div className={`w-3.5 h-3.5 border-2 rounded-sm flex items-center justify-center ${item.itemType === 'veg' ? 'border-emerald-500' :
@@ -277,12 +279,12 @@ export const ProcessingOrderCard = ({ order, onAction, onExtendTime, onCancel, o
                                         </div>
                                     )}
                                 </div>
-                                <div className="flex flex-col gap-0.5">
+                                <div className="flex flex-col gap-0.5 min-w-0">
                                     <div className="flex items-center gap-2">
                                         <span className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white rounded font-black text-md">
                                             {item.quantity}x
                                         </span>
-                                        <p className="font-bold text-slate-900 dark:text-white text-xl leading-tight">{item.name}</p>
+                                        <p className="font-bold text-slate-900 dark:text-white text-xl leading-tight break-words min-w-0">{item.name}</p>
                                     </div>
                                     {item.description && (
                                         <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1 group-hover:line-clamp-none transition-all cursor-help italic">
@@ -295,20 +297,9 @@ export const ProcessingOrderCard = ({ order, onAction, onExtendTime, onCancel, o
                                     <OrderItemExtras item={item} />
                                 </div>
                             </div>
-                            <span className="font-bold text-slate-900 dark:text-white text-xl font-mono">₹{item.price * item.quantity}</span>
+                            <span className="font-bold text-slate-900 dark:text-white text-xl font-mono shrink-0">₹{item.price * item.quantity}</span>
                         </div>
                     ))}
-                    {/* 2026-11-16: !! so a 0 never renders as "0" */}
-                    {!!order.discountAmount && (
-                        <div className="flex justify-between items-start pt-3 border-t border-dashed border-slate-100 dark:border-slate-800 mt-2">
-                            <div className="flex items-center gap-2">
-                                <span className="text-xs text-slate-500 dark:text-slate-400 tracking-tight">{t('dashboard.orders.card.promo')} {'  '}
-                                    {order.discountCoupon ? `(${order.discountCoupon})` : ''}
-                                </span>
-                            </div>
-                            <span className="text-xs text-slate-500 dark:text-slate-400 font-mono leading-none">-₹{order.discountAmount}</span>
-                        </div>
-                    )}
                 </div>
 
                 {order.items.length > 2 && (
@@ -340,14 +331,9 @@ export const ProcessingOrderCard = ({ order, onAction, onExtendTime, onCancel, o
 
                 {/* Bottom Amount Section - Moved to Center Bottom */}
                 <div className="mt-auto pt-4 border-t border-dashed border-slate-200 dark:border-slate-800">
-                    <div className="flex items-center justify-between w-full">
+                    <div className="flex flex-wrap items-center justify-between gap-2 w-full">
                         <div className="flex items-center gap-3">
-                            <div className="relative">
-                                <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
-                                    {t('dashboard.orders.card.totalAmount')}
-                                </p>
-                                <div className="absolute -bottom-1 left-0 w-full border-b border-dashed border-slate-300 dark:border-slate-600" />
-                            </div>
+                            <TotalBill order={order} />
 
                             <div className={`px-2 py-0.5 rounded-md border text-[10px] font-black uppercase tracking-wider ${order.paymentMethod === 'PAID'
                                 ? 'bg-emerald-50/50 border-emerald-500/30 text-emerald-600 dark:bg-emerald-500/10 dark:border-emerald-500/40 dark:text-emerald-400'
@@ -367,7 +353,7 @@ export const ProcessingOrderCard = ({ order, onAction, onExtendTime, onCancel, o
             </div>
 
             {/* 3rd Column: Delivery, Timeline & Actions (30% width) */}
-            <div className={`w-full md:w-[30%] ${isUrgent ? 'bg-red-50/10 dark:bg-red-900/5' : 'bg-slate-50/30 dark:bg-slate-800/10'} p-5 flex flex-col ${isCompleted ? '' : 'justify-between'}`}>
+            <div className={`w-full xl:w-[30%] ${isUrgent ? 'bg-red-50/10 dark:bg-red-900/5' : 'bg-slate-50/30 dark:bg-slate-800/10'} p-5 flex flex-col ${isCompleted ? '' : 'justify-between'}`}>
                 {/* 3.1 Timeline for Completed Orders */}
                 {isCompleted && (
                     <div className="flex flex-col gap-3 overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-700 flex-1">
@@ -380,7 +366,7 @@ export const ProcessingOrderCard = ({ order, onAction, onExtendTime, onCancel, o
                                         {t(`dashboard.recentOrders.statuses.${log.status}`) || log.status.replace(/_/g, ' ')}
                                     </p>
                                     <p className="text-[9px] font-bold text-slate-400 mt-0.5">
-                                        {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                        {formatOrderTime(log.timestamp, i18n.language)}
                                     </p>
                                 </div>
                             ))}
@@ -476,9 +462,9 @@ export const ProcessingOrderCard = ({ order, onAction, onExtendTime, onCancel, o
                 <div className="space-y-3 mt-auto">
                     {!isCompleted && (
                         <>
-                            <div className="flex gap-2">
+                            <div className="flex flex-wrap gap-2">
                                 {!isReady && (
-                                    <div className="relative flex-1 group">
+                                    <div className="relative flex-1 min-w-[170px] group">
                                         <select
                                             value={extensionMinutes}
                                             onChange={(e) => setExtensionMinutes(e.target.value)}
@@ -497,7 +483,7 @@ export const ProcessingOrderCard = ({ order, onAction, onExtendTime, onCancel, o
                                     <button
                                         onClick={handleExtendTime}
                                         disabled={isExtending || isProcessing || isCancelling}
-                                        className="px-8 py-2 bg-slate-800 dark:bg-slate-700 text-white rounded-lg text-md font-black uppercase tracking-wider hover:bg-slate-900 dark:hover:bg-slate-600 transition-colors disabled:opacity-50 flex items-center justify-center min-w-[100px] border border-slate-700 dark:border-slate-600 shadow-sm"
+                                        className="flex-auto px-4 py-2 whitespace-nowrap bg-slate-800 dark:bg-slate-700 text-white rounded-lg text-md font-black uppercase tracking-wider hover:bg-slate-900 dark:hover:bg-slate-600 transition-colors disabled:opacity-50 flex items-center justify-center min-w-[100px] border border-slate-700 dark:border-slate-600 shadow-sm"
                                     >
                                         {isExtending ? <Loader2 className="w-3 h-3 animate-spin" /> : t('dashboard.orders.card.extend')}
                                     </button>

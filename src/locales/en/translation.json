@@ -1055,7 +1055,9 @@
         "back": "Back",
         "outletRequired": {
           "title": "Pick one outlet",
-          "text": "This is set per outlet. Choose an outlet in the location picker at the top instead of All Locations."
+          "text": "This is set per outlet. Choose the outlet whose menu you want to use.",
+          "previous": "Previous outlets",
+          "next": "More outlets"
         }
       },
       "bogoPage": {

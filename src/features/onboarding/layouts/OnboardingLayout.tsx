@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/hooks/useLanguage";
+import { useScrollToTop } from "@/hooks/useScrollToTop";
 import { useOnboardingStore } from "../store/useOnboardingStore";
 import { useErrorScrollObserver } from "../utils/errorScrollObserver";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
@@ -31,6 +32,8 @@ export const OnboardingLayout = () => {
     useOnboardingStore();
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const { status } = useAuth();
+
+  useScrollToTop(location.pathname);
 
   // Observe submission validation errors and scroll to the first invalid field
   useErrorScrollObserver();

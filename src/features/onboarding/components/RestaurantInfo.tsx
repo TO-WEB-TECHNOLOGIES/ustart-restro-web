@@ -42,6 +42,7 @@ import { DayScheduleEditor } from "./common/DayScheduleEditor";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { createDefaultScheduleDays } from "../utils/scheduleValidation";
 import { useErrorScrollObserver, scrollToFirstError } from "../utils/errorScrollObserver";
+import { useScrollToTop } from "@/hooks/useScrollToTop";
 
 type AddressLike = { line1?: string; line2?: string; landmark?: string; locality?: string; state?: string; pincode?: string };
 
@@ -81,6 +82,7 @@ export const RestaurantInfo = () => {
   // type/cuisine/menu/dish images (moved in from AboutRestaurant.tsx's old "details" view) -
   // both are step 2 (same route), only the "documents" (FSSAI/bank) view stays on step 3.
   const [view, setView] = useState<"info" | "about">("info");
+  useScrollToTop(view);
 
   useErrorScrollObserver();
 

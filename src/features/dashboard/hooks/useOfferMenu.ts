@@ -12,17 +12,17 @@ export const OFFER_MENU_ITEMS_KEY = [RESTAURANT_OFFERS_KEY, 'menu', 'items'] as 
 /** Most dishes one category shows; a category with more says so (the API pages by category). */
 export const OFFER_MENU_PAGE_SIZE = 100;
 
-export const useOfferMenuCategories = () =>
+/** restroId = that outlet's categories: a POS brand has a menu per outlet and none brand-wide. */
+export const useOfferMenuCategories = (restroId?: string, enabled = true) =>
     useQuery({
-        queryKey: [RESTAURANT_OFFERS_KEY, 'menu', 'categories'],
-        // 2026-12-21 (build fix): fetchCategories now takes an optional restroId (POS menus are per outlet). Passed
-        // directly, TanStack would hand it the query context as restroId - call it with none: the brand-wide menu.
-        queryFn: () => fetchCategories(),
+        queryKey: [RESTAURANT_OFFERS_KEY, 'menu', 'categories', restroId ?? 'brand'],
+        queryFn: () => fetchCategories(restroId),
+        enabled,
     });
 
 /**
  * One category's dishes, fetched when its section is first opened (the section mounts its list
- * only while open). restroId = that outlet's prices; undefined = brand-wide row (BOGO needs no price).
+ * only while open). restroId = that outlet's prices; undefined = brand-wide row.
  */
 export const useOfferCategoryItems = (categoryId: number, restroId?: string) =>
     useQuery({

@@ -1,3 +1,4 @@
+import { shortOrderId } from '@/utils/orderFormat';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Bell } from 'lucide-react';
@@ -78,7 +79,7 @@ const NotificationRow = ({ notification: n, onOpen }: { notification: InboxNotif
     const { t, i18n } = useTranslation();
     // Known types use this app's texts (current language); anything else shows what the push carried.
     const key = n.type ? PUSH_KEYS[n.type] : undefined;
-    const title = key ? t(`dashboard.notifications.push.${key}.title`, { orderId: n.orderId ?? '' }) : n.title;
+    const title = key ? t(`dashboard.notifications.push.${key}.title`, { orderId: n.orderId ? shortOrderId(n.orderId) : '' }) : n.title;
     const body = key ? t(`dashboard.notifications.push.${key}.body`) : n.body;
 
     return (

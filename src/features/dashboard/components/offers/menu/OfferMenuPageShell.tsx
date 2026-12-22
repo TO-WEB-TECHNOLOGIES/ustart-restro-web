@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Loader2, Store } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { getErrorMessage } from "@/utils/error";
 import type { Category } from "@/types/menuTypes";
 import { useOfferMenuCategories } from "../../../hooks/useOfferMenu";
+import { OfferOutletPicker } from "./OfferOutletPicker";
 
 /**
  * 2026-11-11: page frame shared by the BOGO and Item Level Discount pages: back link + title like
@@ -16,27 +17,20 @@ interface OfferMenuPageShellProps {
   title: string;
   subtitle: string;
   needsOutlet: boolean; // true while "All Locations" is selected
+  menuRestroId?: string; // load this outlet's menu; undefined = the brand-wide one
   banner?: ReactNode;
   footer?: ReactNode;
   children: (categories: Category[]) => ReactNode;
 }
 
-export const OfferMenuPageShell = ({ title, subtitle, needsOutlet, banner, footer, children }: OfferMenuPageShellProps) => {
+export const OfferMenuPageShell = ({ title, subtitle, needsOutlet, menuRestroId, banner, footer, children }: OfferMenuPageShellProps) => {
   const { t } = useTranslation();
   const k = "dashboard.offers.offerMenu.";
-  const categoriesQuery = useOfferMenuCategories();
+  const categoriesQuery = useOfferMenuCategories(menuRestroId, !needsOutlet);
 
   let body: ReactNode;
   if (needsOutlet) {
-    body = (
-      <div className="bg-white dark:bg-slate-900 rounded-[28px] border border-slate-100 dark:border-slate-800 py-16 px-6 flex flex-col items-center text-center gap-4">
-        <div className="size-16 rounded-full bg-orange-50 dark:bg-orange-900/20 flex items-center justify-center text-secondary-orange">
-          <Store className="w-8 h-8" />
-        </div>
-        <p className="text-lg font-bold text-[#1a2b4b] dark:text-white">{t(`${k}outletRequired.title`)}</p>
-        <p className="text-sm text-slate-500 dark:text-slate-400 max-w-sm">{t(`${k}outletRequired.text`)}</p>
-      </div>
-    );
+    body = <OfferOutletPicker />;
   } else if (categoriesQuery.isLoading) {
     body = (
       <div className="py-24 flex flex-col items-center gap-3">

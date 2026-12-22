@@ -26,7 +26,7 @@ export const BogoOffers = () => {
   }
 
   return (
-    <OfferMenuPageShell title={title} subtitle={subtitle} needsOutlet={restroId === null}>
+    <OfferMenuPageShell title={title} subtitle={subtitle} needsOutlet={restroId === null} menuRestroId={restroId ?? undefined}>
       {() =>
         bogoQuery.isError ? (
           <div className="py-24 flex flex-col items-center gap-4 text-center">

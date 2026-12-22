@@ -1,3 +1,4 @@
+import { shortOrderId } from '@/utils/orderFormat';
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -127,7 +128,7 @@ export const RecentOrders = () => {
                             visibleOrders.map((order) => (
                                 <tr key={order.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
                                     <td className="px-6 py-4 font-bold text-slate-700 dark:text-slate-300">
-                                        {order.id}
+                                        {shortOrderId(order.id)}
                                     </td>
                                     <td className="px-6 py-4 text-slate-600 dark:text-slate-400 font-medium">
                                         {order.customer.name}

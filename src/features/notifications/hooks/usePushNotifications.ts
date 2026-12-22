@@ -1,3 +1,4 @@
+import { shortOrderId } from '@/utils/orderFormat';
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -86,7 +87,7 @@ export const usePushNotifications = () => {
             }]);
             playAlertChime();
             const show = key === 'cancelled' ? toast.warning : toast.info;
-            show(t(`dashboard.notifications.push.${key}.title`, { orderId: data.orderId ?? '' }), {
+            show(t(`dashboard.notifications.push.${key}.title`, { orderId: data.orderId ? shortOrderId(data.orderId) : '' }), {
                 description: t(`dashboard.notifications.push.${key}.body`),
                 // New orders and reminders wait for the user; a cancellation can fade.
                 duration: key === 'cancelled' ? 8000 : Infinity,

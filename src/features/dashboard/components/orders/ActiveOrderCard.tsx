@@ -5,10 +5,11 @@ import type { Order } from '../../api/mockDashboard';
 import { RejectOrderModal } from './RejectOrderModal';
 import { OrderItemExtras } from './OrderItemExtras';
 import { PosPushBadge } from './PosPushBadge';
+import { TotalBill } from './TotalBill';
 import { useRestaurantStore } from '../../store/useRestaurantStore';
 import { ALL_LOCATIONS_ID } from '@/types/storeTypes';
 import { Button } from '@/components/ui/button';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { shortOrderId } from '@/utils/orderFormat';
 
 /**
  * 2026-12-04 (user request): prep time is a - / + stepper (was a 5/10/15/20 dropdown that had to be picked
@@ -103,9 +104,9 @@ export const ActiveOrderCard = ({ order, onAccept, onReject }: ActiveOrderCardPr
     const isUrgent = timeLeft <= 60;
 
     return (
-        <div className={`bg-white dark:bg-slate-900 rounded-2xl border ${isUrgent ? 'border-red-500 animate-urgent' : 'border-slate-100 dark:border-slate-800'} shadow-sm hover:shadow-md transition-all overflow-hidden flex flex-col md:flex-row min-h-[300px]`}>
+        <div className={`bg-white dark:bg-slate-900 rounded-2xl border ${isUrgent ? 'border-red-500 animate-urgent' : 'border-slate-100 dark:border-slate-800'} shadow-sm hover:shadow-md transition-all overflow-hidden flex flex-col xl:flex-row min-h-[300px]`}>
             {/* 1st Column: Order Info & Customer Summary (25% width) */}
-            <div className={`w-full md:w-[25%] border-r ${isUrgent ? 'border-red-100 dark:border-red-900/30' : 'border-slate-100 dark:border-slate-800'} p-5 flex flex-col bg-slate-50/30 dark:bg-slate-800/10`}>
+            <div className={`w-full xl:w-[25%] border-b xl:border-b-0 xl:border-r ${isUrgent ? 'border-red-100 dark:border-red-900/30' : 'border-slate-100 dark:border-slate-800'} p-5 flex flex-col bg-slate-50/30 dark:bg-slate-800/10`}>
                 {/* 1.1 Top: Order ID & Time */}
                 <div className="mb-6">
                     {selectedAddressId === ALL_LOCATIONS_ID && matchedAddress && (
@@ -116,9 +117,9 @@ export const ActiveOrderCard = ({ order, onAccept, onReject }: ActiveOrderCardPr
                             </div>
                         </div>
                     )}
-                    <div className="flex items-center gap-2 mb-1">
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
                         <span className="text-3xl font-black text-slate-900 dark:text-white tracking-tighter">
-                            {order.id}
+                            {shortOrderId(order.id)}
                         </span>
                         {(Date.now() - order.createdAt) < 5 * 60 * 1000 && (
                             <span className="px-2 py-0.5 bg-[#ff9f43] text-white text-[10px] font-black rounded-md shadow-md shadow-orange-200 dark:shadow-none uppercase tracking-wider">
@@ -135,7 +136,7 @@ export const ActiveOrderCard = ({ order, onAccept, onReject }: ActiveOrderCardPr
 
                 {/* 1.2 Middle: Customer Details */}
                 <div className="flex flex-col items-start gap-4 hover:bg-slate-50/50 dark:hover:bg-slate-800/20 p-3 rounded-xl transition-all -mx-3 mb-6">
-                    <div className="flex items-center justify-between w-full gap-4">
+                    <div className="flex flex-wrap items-center justify-between w-full gap-x-4 gap-y-1">
                         <h4 className="text-xl font-black text-slate-900 dark:text-white leading-tight tracking-tight">{order.customer.name}</h4>
                         {order.customer.totalOrders && order.customer.totalOrders > 1 ? (
                             <span className="shrink-0 px-2.5 py-1 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 text-[10px] font-black uppercase rounded-lg border border-emerald-100 dark:border-emerald-500/20 shadow-sm">
@@ -181,7 +182,7 @@ export const ActiveOrderCard = ({ order, onAccept, onReject }: ActiveOrderCardPr
             </div>
 
             {/* 2nd Column: Order Details (45% width) */}
-            <div className={`w-full md:w-[45%] p-5 flex flex-col border-r ${isUrgent ? 'border-red-100 dark:border-red-900/30' : 'border-slate-100 dark:border-slate-800'}`}>
+            <div className={`w-full xl:w-[45%] p-5 flex flex-col border-b xl:border-b-0 xl:border-r ${isUrgent ? 'border-red-100 dark:border-red-900/30' : 'border-slate-100 dark:border-slate-800'}`}>
                 <div className="flex items-center gap-2 mb-4 pb-3 border-b border-dashed border-slate-100 dark:border-slate-800">
                     <Utensils className="w-4 h-4 text-slate-400" />
                     <h3 className="text-xs font-black text-slate-400 uppercase tracking-[0.2em]">
@@ -192,8 +193,8 @@ export const ActiveOrderCard = ({ order, onAccept, onReject }: ActiveOrderCardPr
                 {/* Items List */}
                 <div className={`space-y-2.5 flex-1 py-3 border-y border-dashed ${isUrgent ? 'border-red-200 dark:border-red-900/50' : 'border-slate-200 dark:border-slate-800'} overflow-y-auto max-h-[120px] scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800 scrollbar-track-transparent pr-2`}>
                     {order.items.map((item, idx) => (
-                        <div key={idx} className="flex justify-between items-start group">
-                            <div className="flex gap-3">
+                        <div key={idx} className="flex justify-between items-start gap-3 group">
+                            <div className="flex gap-3 min-w-0">
                                 {/* Item Type Indicator */}
                                 <div className="mt-1 flex-shrink-0">
                                     {item.itemType && (
@@ -207,9 +208,9 @@ export const ActiveOrderCard = ({ order, onAccept, onReject }: ActiveOrderCardPr
                                     )}
                                 </div>
 
-                                <div className="flex flex-col gap-0.5">
+                                <div className="flex flex-col gap-0.5 min-w-0">
                                     <div className="flex items-center gap-2">
-                                        <p className="font-bold text-slate-900 dark:text-white text-xl leading-tight">{item.name}</p>
+                                        <p className="font-bold text-slate-900 dark:text-white text-xl leading-tight break-words min-w-0">{item.name}</p>
                                         {/* 2026-12-04 (user request): quantity right after the name as "x2" (was a "2x" badge
                                             before it); the price stays on the far right. */}
                                         <span className={`px-1.5 py-0.5 flex items-center justify-center ${isUrgent ? 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white'} rounded font-black text-md shrink-0`}>
@@ -248,36 +249,9 @@ export const ActiveOrderCard = ({ order, onAccept, onReject }: ActiveOrderCardPr
 
                 {/* Bottom Amount Section */}
                 <div className="mt-auto pt-4 border-t border-dashed border-slate-200 dark:border-slate-800">
-                    <div className="flex items-center justify-between w-full">
+                    <div className="flex flex-wrap items-center justify-between gap-2 w-full">
                         <div className="flex items-center gap-3">
-                            {/* 2026-12-04 (user request): the offer is no longer a row in the item list. With an offer,
-                                hovering (or focusing) "Total Bill" shows it with the amount; without one there is no
-                                tooltip. The label itself looks the same either way. */}
-                            {order.discountAmount ? (
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <button type="button" className="relative cursor-help">
-                                            <TotalBillLabel />
-                                        </button>
-                                    </TooltipTrigger>
-                                    <TooltipContent side="top" sideOffset={6} className="px-3 py-2 min-w-48">
-                                        <div className="flex items-center justify-between gap-4 text-xs">
-                                            <span className="opacity-80">
-                                                {t('dashboard.orders.card.promo')}{order.discountCoupon ? ` (${order.discountCoupon})` : ''}
-                                            </span>
-                                            <span className="font-mono">-₹{order.discountAmount}</span>
-                                        </div>
-                                        <div className="mt-1.5 pt-1.5 border-t border-dashed border-current/30 flex items-center justify-between gap-4 text-xs font-bold">
-                                            <span>{t('dashboard.orders.card.totalAmount')}</span>
-                                            <span className="font-mono">₹{order.amount.toFixed(2)}</span>
-                                        </div>
-                                    </TooltipContent>
-                                </Tooltip>
-                            ) : (
-                                <div className="relative">
-                                    <TotalBillLabel />
-                                </div>
-                            )}
+                            <TotalBill order={order} />
 
                             <div className={`px-2 py-0.5 rounded-md border text-[10px] font-black uppercase tracking-wider ${order.paymentMethod === 'PAID'
                                 ? 'bg-emerald-50/50 border-emerald-500/30 text-emerald-600 dark:bg-emerald-500/10 dark:border-emerald-500/40 dark:text-emerald-400'
@@ -297,7 +271,7 @@ export const ActiveOrderCard = ({ order, onAccept, onReject }: ActiveOrderCardPr
             </div>
 
             {/* 3rd Column: Actions (30% width) */}
-            <div className={`w-full md:w-[30%] ${isUrgent ? 'bg-red-50/10 dark:bg-red-900/5' : 'bg-slate-50/30 dark:bg-slate-800/10'} p-5 flex flex-col justify-between`}>
+            <div className={`w-full xl:w-[30%] ${isUrgent ? 'bg-red-50/10 dark:bg-red-900/5' : 'bg-slate-50/30 dark:bg-slate-800/10'} p-5 flex flex-col justify-between`}>
                 <div className="space-y-4 flex-1">
                     {/* 2026-11-16: gift message input removed - the accept API takes no message (not in v1). */}
                     <div className="grid grid-cols-1">
@@ -305,21 +279,22 @@ export const ActiveOrderCard = ({ order, onAccept, onReject }: ActiveOrderCardPr
                             <label className="text-[11px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 block">
                                 {t('dashboard.orders.card.prepTime')}
                             </label>
-                            <div className="flex items-center gap-2">
+                            {/* The time sits above the buttons until the column is wide enough for one row. */}
+                            <div className="grid grid-cols-2 2xl:flex items-center gap-2">
                                 <Button
                                     type="button"
                                     variant="outline"
                                     size="sm"
                                     disabled={isProcessing || prepTime <= PREP_MIN_MIN}
                                     onClick={() => changePrep(-PREP_STEP_MIN)}
-                                    className="shrink-0 h-9 gap-1 px-2.5 text-xs font-bold dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+                                    className="shrink-0 h-9 gap-1 px-1.5 2xl:px-2.5 text-xs font-bold dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
                                 >
-                                    <Minus className="w-4 h-4" />
+                                    <Minus className="w-4 h-4 shrink-0" />
                                     {t('dashboard.orders.card.prepLess', { count: PREP_STEP_MIN })}
                                 </Button>
                                 <div
                                     aria-live="polite"
-                                    className="flex-1 flex items-center justify-center gap-1.5 h-9 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm font-black text-slate-900 dark:text-white tabular-nums"
+                                    className="col-span-2 order-first 2xl:order-none 2xl:flex-1 flex items-center justify-center gap-1.5 h-9 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm font-black text-slate-900 dark:text-white tabular-nums"
                                 >
                                     <Clock className="w-3.5 h-3.5 text-slate-400" />
                                     {t('dashboard.orders.card.mins', { count: prepTime })}
@@ -330,9 +305,9 @@ export const ActiveOrderCard = ({ order, onAccept, onReject }: ActiveOrderCardPr
                                     size="sm"
                                     disabled={isProcessing || prepTime >= PREP_MAX_MIN}
                                     onClick={() => changePrep(PREP_STEP_MIN)}
-                                    className="shrink-0 h-9 gap-1 px-2.5 text-xs font-bold dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+                                    className="shrink-0 h-9 gap-1 px-1.5 2xl:px-2.5 text-xs font-bold dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
                                 >
-                                    <Plus className="w-4 h-4" />
+                                    <Plus className="w-4 h-4 shrink-0" />
                                     {t('dashboard.orders.card.prepMore', { count: PREP_STEP_MIN })}
                                 </Button>
                             </div>
@@ -395,18 +370,5 @@ export const ActiveOrderCard = ({ order, onAccept, onReject }: ActiveOrderCardPr
                 order={order}
             />
         </div>
-    );
-};
-
-/** The "Total Bill" label with its dashed underline - same with or without the offer tooltip (2026-12-04). */
-const TotalBillLabel = () => {
-    const { t } = useTranslation();
-    return (
-        <>
-            <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
-                {t('dashboard.orders.card.totalAmount')}
-            </p>
-            <div className="absolute -bottom-1 left-0 w-full border-b border-dashed border-slate-300 dark:border-slate-600" />
-        </>
     );
 };

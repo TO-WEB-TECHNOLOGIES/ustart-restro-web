@@ -11,6 +11,7 @@ import { ORDER_HISTORY_KEY, ordersApi, type OrderHistoryRow, type OrderOutcome }
 import { useSelectedOutlet } from '../../hooks/useOrdersData';
 import { OrderItemsModal } from '../../components/orders/OrderItemsModal';
 import type { Order } from '@/types/dashboardTypes';
+import { formatOrderTime } from '@/utils/orderFormat';
 
 /**
  * 2026-12-01 (user request): the partner dashboard's Order History (/dashboard/history, sidebar "Order
@@ -75,9 +76,6 @@ export const OrderHistory = () => {
     const money = (value: number) =>
         new Intl.NumberFormat(i18n.language === 'hi' ? 'hi-IN' : 'en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 })
             .format(value ?? 0);
-    const when = (ms: number) =>
-        new Intl.DateTimeFormat(i18n.language === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-            .format(ms);
     const changeFilter = (apply: () => void) => {
         apply();
         setPage(0);
@@ -160,7 +158,7 @@ export const OrderHistory = () => {
                                 <CardContent className="p-4 flex flex-col md:flex-row md:items-center gap-3 md:gap-6">
                                     <div className="min-w-[10rem]">
                                         <div className="font-bold text-slate-900 dark:text-slate-100">#{order.id}</div>
-                                        <div className="text-xs text-slate-500 dark:text-slate-400">{when(order.createdAt)}</div>
+                                        <div className="text-xs text-slate-500 dark:text-slate-400">{formatOrderTime(order.createdAt, i18n.language)}</div>
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <div className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate">{order.customer.name}</div>
@@ -204,7 +202,7 @@ export const OrderHistory = () => {
                 )}
             </div>
 
-            <OrderItemsModal isOpen={!!selected} onClose={() => setSelected(null)} order={selected} />
+            <OrderItemsModal fullOrderId isOpen={!!selected} onClose={() => setSelected(null)} order={selected} />
         </div>
     );
 };

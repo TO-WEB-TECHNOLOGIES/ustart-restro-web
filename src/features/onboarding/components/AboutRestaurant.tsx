@@ -24,6 +24,7 @@ import { getErrorMessage } from "@/utils/error";
 import { FileDisplay } from "./common/FileDisplay";
 import { AgreementView } from "./common/AgreementView";
 import { useErrorScrollObserver, scrollToFirstError } from "../utils/errorScrollObserver";
+import { useScrollToTop } from "@/hooks/useScrollToTop";
 
 export const AboutRestaurant = () => {
   const { t } = useTranslation();
@@ -47,6 +48,7 @@ export const AboutRestaurant = () => {
   // partner-agreement PDF review + e-sign step, gated behind the "verified" checkbox below -
   // no backend calls happen until the agreement is actually signed and submitted.
   const [view, setView] = useState<"documents" | "agreement">("documents");
+  useScrollToTop(view);
   const [hasVerifiedDetails, setHasVerifiedDetails] = useState(false);
 
   useErrorScrollObserver();
