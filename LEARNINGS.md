@@ -992,7 +992,7 @@ MenuEditor (outlet — handles edit/stock/taxes/charges/new/review paths)
   before expiry - a sleeping laptop or a frozen background tab missed that minute -> "idle window lapsed";
   (2) two tabs refreshing at the same moment sent the same cookie -> the second counted as theft
   (`REUSE_DETECTED`) and ended the session everywhere; (3) the 8-h absolute cap.
-- **Fix:** backend restro policy 12 h idle / 24 h cap (user decision; admin stays 15 min / 8 h).
+- **Fix:** backend restro policy 72 h idle (2026-12-26, was 12 h), no cap since 2026-12-22 (user decisions; admin 2 h idle / 8 h cap).
   `refreshAccessToken` runs inside a Web Lock (`ustart-auth-refresh`) so tabs refresh one after another;
   the timer fires at half the token's remaining life; a tab coming back into view (or the network coming
   back) refreshes at once when under 2 min remain.
@@ -1292,7 +1292,7 @@ Why: the outlet-page merchant-ID editor was removed (the ID is never editable on
 - Item Level Discount still reads the brand-wide menu: the backend refuses price edits on a POS menu (403).
 
 ### 2026-12-22 — Order cards: short IDs, discount tooltip, layout
-- Partners see only the last 6 characters of an order ID (`shortOrderId`, "#JFZ0TV"); API calls, links and keys still
+- Partners see only the part of an order ID after the date (`shortOrderId`, "#KQM4821"; "#JFZ0TV" before 2026-12-26); API calls, links and keys still
   use the full ID. Order History shows and searches by the full ID (user decision).
 - The discount shows only in the "Total Bill" tooltip on every card (`TotalBill`), no longer as an item row.
 - Cards use three columns from `xl` (the sidebar takes 256px, so `md` was too narrow and the POS badge overlapped).

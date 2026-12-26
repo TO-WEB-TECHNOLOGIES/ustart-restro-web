@@ -1986,6 +1986,7 @@
         "extend": "Extend Time",
         "call": "Call",
         "otp": "OTP",
+        "pickupCode": "Pickup code",
         "track": "Track",
         "promo": "PROMO",
         "partnerWaiting": "Partner waiting",

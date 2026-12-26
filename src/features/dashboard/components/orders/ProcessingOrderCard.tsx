@@ -415,13 +415,15 @@ export const ProcessingOrderCard = ({ order, onAction, onExtendTime, onCancel, o
                                         </div>
                                     </div>
                                     <div className="flex flex-col items-end gap-1">
-                                        {isPartnerAtRestro && order.deliveryPartner.otp ? (
+                                        {/* 2026-12-26: no pickup OTP for now, so the rider is matched by the last 4 characters
+                                            of the order ID (the code in their app). An OTP still shows if one is sent. */}
+                                        {isPartnerAtRestro ? (
                                             <>
                                                 <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">
-                                                    {t('dashboard.orders.card.otp')}
+                                                    {t(order.deliveryPartner.otp ? 'dashboard.orders.card.otp' : 'dashboard.orders.card.pickupCode')}
                                                 </span>
                                                 <span className="text-xl font-black text-indigo-600 dark:text-indigo-400 font-mono tracking-[0.2em] leading-none">
-                                                    {order.deliveryPartner.otp}
+                                                    {order.deliveryPartner.otp ?? order.id.slice(-4)}
                                                 </span>
                                             </>
                                         ) : order.deliveryPartner.distanceFromRestro != null ? (
