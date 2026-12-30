@@ -1359,26 +1359,26 @@
           "between": "{{min}} – ≤ {{max}}",
           "above": "{{min}} & above"
         },
-        "viewTitle": "Commission plans",
-        "sliderLabel": "Commission rate",
+        "viewTitle": "Service fee plans",
+        "sliderLabel": "Fulfillment fee rate",
         "fixedHint": "These apply automatically to small orders and can't be changed.",
         "close": "Close",
         "viewDetails": "View details",
         "vars": {
-          "commission": "Commission",
+          "commission": "Fulfillment fee",
           "flatPerOrder": "{{amount}} per order",
           "orderRange": "Order value",
           "between": "{{min}} – {{max}}",
           "andAbove": "{{min}} and above",
-          "baseDeliveryFee": "Base delivery fee",
-          "deliveryFeePerKm": "Delivery fee / km",
-          "maxCombinedFee": "Max combined fees",
+          "baseDeliveryFee": "Platform fee",
+          "deliveryFeePerKm": "Fulfillment fee / km",
+          "maxCombinedFee": "Max fulfillment fees",
           "noCap": "No cap",
           "pgFee": "Payment gateway fee",
           "perCallFee": "Per support call",
           "gst": "GST"
         },
-        "title": "Choose a commission plan",
+        "title": "Choose a service fee plan",
         "hint": "The plan applies to all outlets of your brand, from now on.",
         "loadFailed": "Couldn't load the plans",
         "empty": "No plans are available right now.",
@@ -1494,7 +1494,7 @@
       },
       "sections": {
         "location": "Location",
-        "commission": "Commission plan",
+        "commission": "Service fee plan",
         "identity": "Registration & documents",
         "food": "Food & service",
         "images": "Logo & photos"
@@ -1527,9 +1527,9 @@
       },
       "commission": {
         "plan": "Plan",
-        "rate": "Commission",
-        "percent": "{{value}}% commission · {{name}}",
-        "none": "No commission plan chosen yet"
+        "rate": "Base fulfillment fee",
+        "percent": "{{value}}% fulfillment fee · {{name}}",
+        "none": "No service fee plan chosen yet"
       },
       "limits": {
         "title": "Order limits",

@@ -7,7 +7,6 @@ import { Slider } from "@/components/ui/slider";
 import { getErrorMessage } from "@/utils/error";
 import type { ActivePlan } from "../../api/outletInfoApi";
 import { useAssignPlan, usePercentagePlans } from "../../hooks/useOutletInfo";
-import { FixedPlanLines } from "./FixedPlanLines";
 import { TierVariables } from "./TierVariables";
 
 /**
@@ -15,19 +14,18 @@ import { TierVariables } from "./TierVariables";
  * - Percentage plans on a slider (user request: a slider instead of plan cards), ordered by
  *   commission %; each stop shows that plan's full terms (TierVariables). Saving assigns it to the
  *   whole brand (POST /tiers/assign) and writes it into the cache, so every view updates at once.
- * - Fixed plans (USTART's mandatory small-order plans, all of them) are listed read-only above the
- *   slider - commission only, one line per order band (FixedPlanLines).
+ * - 2026-12-30 (user request): the fixed small-order plans are no longer listed here, and the text
+ *   says "fulfillment fee" instead of "commission".
  * - canChange=false (outlet logins, or a brand that isn't live): the same view, slider disabled,
  *   no Save - so anyone can read the terms.
  */
 interface CommissionPlanDialogProps {
   current: ActivePlan | null;
-  fixed: ActivePlan[];
   canChange: boolean;
   onClose: () => void;
 }
 
-export const CommissionPlanDialog = ({ current, fixed, canChange, onClose }: CommissionPlanDialogProps) => {
+export const CommissionPlanDialog = ({ current, canChange, onClose }: CommissionPlanDialogProps) => {
   const { t } = useTranslation();
   const k = "dashboard.outletInfo.plans.";
   const plansQuery = usePercentagePlans(true);
@@ -60,14 +58,6 @@ export const CommissionPlanDialog = ({ current, fixed, canChange, onClose }: Com
           <DialogTitle className="text-xl font-bold text-[#1a2b4b] dark:text-white">{t(canChange ? `${k}title` : `${k}viewTitle`)}</DialogTitle>
           <DialogDescription className="text-sm text-slate-500 dark:text-slate-400">{t(`${k}hint`)}</DialogDescription>
         </div>
-
-        {/* 2026-11-12 (user request): the fixed plans first, above the slider - they always apply. */}
-        {fixed.length > 0 && (
-          <section className="rounded-2xl bg-slate-50 dark:bg-slate-800/50 p-4 space-y-2">
-            <FixedPlanLines fixed={fixed} />
-            <p className="text-xs text-slate-500 dark:text-slate-400">{t(`${k}fixedHint`)}</p>
-          </section>
-        )}
 
         {plansQuery.isLoading ? (
           <div className="py-10 flex justify-center"><Loader2 className="w-6 h-6 text-secondary-orange animate-spin" /></div>
@@ -119,7 +109,12 @@ export const CommissionPlanDialog = ({ current, fixed, canChange, onClose }: Com
                     </span>
                   )}
                 </div>
-                {chosen.description && <p className="text-sm text-slate-500 dark:text-slate-400">{chosen.description}</p>}
+                {/* The description is backend text ("9% commission, ..."), so the word is swapped here. */}
+                {chosen.description && (
+                  <p className="text-sm text-slate-500 dark:text-slate-400">
+                    {chosen.description.replace(/commission/gi, "fulfillment fee")}
+                  </p>
+                )}
                 <TierVariables tier={chosen} />
               </div>
             )}

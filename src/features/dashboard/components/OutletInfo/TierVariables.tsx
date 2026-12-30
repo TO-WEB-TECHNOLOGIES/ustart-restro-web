@@ -3,10 +3,9 @@ import type { CommissionTier } from "../../api/outletInfoApi";
 import { wholeRupees } from "./outletInfoFormat";
 
 /**
- * 2026-11-12: every partner-visible term of one commission plan (GET /tiers): commission (a % for
- * PERCENTAGE plans, a flat ₹ per order for FIXED ones), the order-value range it covers, delivery
- * fees, the combined-fee cap, payment-gateway fee, per-call fee and GST. Used for the plan picked on
- * the slider and, read-only, for the fixed plans USTART applies.
+ * 2026-11-12: the terms of the plan picked on the slider (GET /tiers): fulfillment fee (a % for
+ * PERCENTAGE plans, a flat ₹ per order for FIXED ones), platform fee, fee per km and the fee cap.
+ * 2026-12-30 (user request): order value, payment-gateway fee, per-call fee and GST are not shown.
  */
 export const TierVariables = ({ tier, compact = false }: { tier: CommissionTier; compact?: boolean }) => {
   const { t, i18n } = useTranslation();
@@ -18,15 +17,9 @@ export const TierVariables = ({ tier, compact = false }: { tier: CommissionTier;
     [t(`${k}commission`), tier.tierType === "FIXED"
       ? t(`${k}flatPerOrder`, { amount: rupees(tier.commissionValue) })
       : percent(tier.commissionValue)],
-    [t(`${k}orderRange`), tier.maxTov != null
-      ? t(`${k}between`, { min: wholeRupees(tier.minTov, i18n.language, "ceil"), max: wholeRupees(tier.maxTov, i18n.language, "floor") })
-      : t(`${k}andAbove`, { min: wholeRupees(tier.minTov, i18n.language, "ceil") })],
     [t(`${k}baseDeliveryFee`), rupees(tier.baseDeliveryFee)],
     [t(`${k}deliveryFeePerKm`), rupees(tier.deliveryFeePerKm)],
     [t(`${k}maxCombinedFee`), tier.maxCombinedFeePercent != null ? percent(tier.maxCombinedFeePercent) : t(`${k}noCap`)],
-    [t(`${k}pgFee`), percent(tier.pgFeePercent)],
-    [t(`${k}perCallFee`), rupees(tier.perCallFee)],
-    [t(`${k}gst`), percent(tier.gstPercent)],
   ];
   return (
     <dl className={`grid gap-x-4 ${compact ? "grid-cols-2 gap-y-2" : "grid-cols-2 sm:grid-cols-4 gap-y-3"}`}>

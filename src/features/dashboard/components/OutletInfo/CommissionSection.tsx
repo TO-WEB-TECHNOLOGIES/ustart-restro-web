@@ -5,12 +5,11 @@ import { useAuth } from "@/context/AuthContext";
 import { useBrandDetail, useCommissionPlans } from "../../hooks/useOutletInfo";
 import { CommissionPlanDialog } from "./CommissionPlanDialog";
 import { InfoField, InfoSection } from "./InfoSection";
-import { FixedPlanLines } from "./FixedPlanLines";
 
 /**
  * 2026-11-12: the brand's commission plans (shown on each outlet page and in Brand Details; one set
- * for the whole brand): the chosen percentage plan, plus all of USTART's fixed small-order plans
- * as read-only commission lines (FixedPlanLines, 2026-11-12). "Change" (brand-level logins while
+ * for the whole brand): the chosen percentage plan. 2026-12-30 (user request): the fixed small-order
+ * plans are hidden, and the text says "fulfillment fee". "Change" (brand-level logins while
  * the brand is ACTIVE or UPDATE_APPROVAL_PENDING - the backend's rules) or "View details" (everyone
  * else) opens CommissionPlanDialog.
  * 2026-11-12: `editable` - plans belong to the brand, not an outlet, so an outlet page passes
@@ -34,7 +33,6 @@ export const CommissionSection = ({ editable = true }: { editable?: boolean }) =
     : !isBrandUser ? t(`${k}plans.brandUsersOnly`)
     : brand.data && !brandAllows ? t(`${k}plans.notYet`) : null;
   const percentage = plans.data?.percentage ?? null;
-  const fixed = plans.data?.fixed ?? [];
 
   return (
     <InfoSection
@@ -65,12 +63,10 @@ export const CommissionSection = ({ editable = true }: { editable?: boolean }) =
         <p className="text-sm text-slate-500 dark:text-slate-400">{t(`${k}commission.none`)}</p>
       )}
 
-      {/* 2026-11-12 (user request): the flat plans as commission-only lines, no table. */}
-      <FixedPlanLines fixed={fixed} />
       <p className="text-xs text-slate-400 dark:text-slate-500">{hint ?? t(`${k}plans.appliesToAll`)}</p>
 
       {open && (
-        <CommissionPlanDialog current={percentage} fixed={fixed} canChange={canChange} onClose={() => setOpen(false)} />
+        <CommissionPlanDialog current={percentage} canChange={canChange} onClose={() => setOpen(false)} />
       )}
     </InfoSection>
   );

@@ -84,6 +84,10 @@ const MENU_SECTIONS: MenuSection[] = [
   },
 ];
 
+// 2026-12-30 (user request): tabs hidden from partners. Their routes still exist; remove a key to show
+// the tab again.
+const HIDDEN_ITEM_KEYS = new Set(["reporting", "ads", "reviews", "complaints"]);
+
 interface DashboardSidebarProps {
   isOpen?: boolean;
   onClose?: () => void;
@@ -136,7 +140,7 @@ export const DashboardSidebar = ({
   const menuWithBadges = useMemo(() => {
     return MENU_SECTIONS.map((section) => ({
       ...section,
-      items: section.items.map((item) => {
+      items: section.items.filter((item) => !HIDDEN_ITEM_KEYS.has(item.key)).map((item) => {
         if (item.key === "orders" && hasPendingOrders) {
           return { ...item, badge: pendingCount > 0 ? pendingCount : "New" };
         }

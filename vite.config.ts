@@ -1,11 +1,25 @@
 import path from "path"
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import compression from 'vite-plugin-compression'
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ command, mode }) => {
+  // 2026-12-30: local dev only. The backend's refresh cookie is SameSite=Strict, so the browser drops it when
+  // localhost calls UAT directly and every page refresh logs out. Sending /api through the dev server keeps
+  // it same-site. Off unless DEV_API_PROXY_TARGET is set (.env.development.local); never part of a build.
+  const proxyTarget = command === 'serve' ? loadEnv(mode, process.cwd(), 'DEV_').DEV_API_PROXY_TARGET : undefined
+
+  return {
+  server: proxyTarget
+    ? {
+        // VITE_API_BASE_URL names this port, so fail instead of moving to another one.
+        port: 5173,
+        strictPort: true,
+        proxy: { '/api': { target: proxyTarget, changeOrigin: true } },
+      }
+    : undefined,
   plugins: [
     react(),
     tailwindcss(),
@@ -43,5 +57,5 @@ export default defineConfig({
       },
     },
   },
+}
 })
-
